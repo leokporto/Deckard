@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Deckard.Api/Deckard.Api.csproj" />
+    <Project Path="src/Deckard.Core/Deckard.Core.csproj" />
+    <Project Path="src/Deckard.Infrastructure/Deckard.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Deckard.Migrator/">
+    <Project Path="src/Deckard.Migrator/Deckard.Migrator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Deckard.IntegrationTests/Deckard.IntegrationTests.csproj" />
+    <Project Path="tests/Deckard.UnitTests/Deckard.UnitTests.csproj" />
+  </Folder>
+</Solution>

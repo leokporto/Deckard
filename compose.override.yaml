@@ -1,0 +1,21 @@
+services:
+  db:
+    ports:
+      - "5433:5432"          # 5433 evita colisão com Postgres local
+    environment:
+      POSTGRES_PASSWORD: devpassword
+
+  migrator:
+    profiles: ["never"]
+  app:
+    profiles: ["never"]
+  cloudflared:
+    profiles: ["never"]
+
+  adminer:
+    image: adminer:latest
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    depends_on:
+      db: { condition: service_healthy }

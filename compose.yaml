@@ -1,0 +1,67 @@
+name: deckard
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-deckard}
+      POSTGRES_USER: ${POSTGRES_USER:-deckard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      TZ: America/Sao_Paulo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backup:/backup
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-deckard}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  migrator:
+    build: { context: ., dockerfile: Dockerfile }
+    restart: "no"
+    entrypoint: ["dotnet", "/app/migrator/Deckard.Migrator.dll"]
+    environment:
+      Spin__Database__ConnectionString: ${DB_CONNECTION_STRING:?required}
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    build: { context: ., dockerfile: Dockerfile }
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      TZ: America/Sao_Paulo
+      Spin__Database__ConnectionString: ${DB_CONNECTION_STRING:?required}
+      Spin__Entra__TenantId: ${ENTRA_TENANT_ID:?required}
+      Spin__Entra__ClientId: ${ENTRA_CLIENT_ID:?required}
+      Spin__Entra__ClientSecret: ${ENTRA_CLIENT_SECRET:?required}
+      Spin__Entra__Audience: ${ENTRA_AUDIENCE:?required}
+      Spin__Jobs__NightlyEnabled: "true"
+      Spin__Notifications__Smtp__Host: ${SMTP_HOST:-}
+      Spin__Notifications__Smtp__Port: ${SMTP_PORT:-587}
+      Spin__Notifications__Smtp__User: ${SMTP_USER:-}
+      Spin__Notifications__Smtp__Password: ${SMTP_PASSWORD:-}
+      Spin__Notifications__Smtp__From: ${SMTP_FROM:-}
+      Spin__Notifications__Recipients: ${NOTIFICATION_RECIPIENTS:-}
+    depends_on:
+      db:       { condition: service_healthy }
+      migrator: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?required}
+    depends_on:
+      app: { condition: service_started }
+
+volumes:
+  pgdata:
