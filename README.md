@@ -1,7 +1,3 @@
-<div align="center">
-  <img src="docs/imgs/deckardlogo.png" alt="Deckard ITAM" width="480" />
-</div>
-
 # Deckard
 
 **Deckard** — Blade Runner (1982). Ele rastreia unidades por número de série, consulta a *incept date* e as aposenta.
