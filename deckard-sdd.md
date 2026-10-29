@@ -15,9 +15,10 @@ Depois de cada plan: `/speckit.tasks` e `/speckit.implement`.
 | Feature | Escopo | Depende de |
 |---|---|---|
 | `001-pessoas-ativos` | Acesso ao sistema, pessoas, ciclo de vida de ativos | — |
-| `002-licencas` | Licenças, pacotes, concessões, licenças Microsoft 365 | 001 |
-| `003-acessos-desligamento` | Acessos a sistemas, checklist de desligamento | 001, 002 |
-| `004-notificacoes` | Rotina diária e notificações de risco | 001, 002, 003 |
+| `002-sqlserver-vm` | Banco de produção no SQL Server 2017 da VM da empresa | 001 |
+| `003-licencas` | Licenças, pacotes, concessões, licenças Microsoft 365 | 001 |
+| `004-acessos-desligamento` | Acessos a sistemas, checklist de desligamento | 001, 003 |
+| `005-notificacoes` | Rotina diária e notificações de risco | 001, 003, 004 |
 
 ---
 
@@ -102,7 +103,7 @@ Toda chamada a dependência externa (banco de dados, Microsoft Graph) tem polít
 Toda rota da API exige autenticação, exceto o health check; os arquivos estáticos da SPA são públicos. Escrita exige o papel `Admin`. Nenhum segredo é versionado. Segredo obrigatório ausente impede a aplicação de iniciar.
 
 **XI. Deploy em containers.**
-Backend e frontend são publicados exclusivamente como imagens Docker. O SQL Server roda em Docker somente em desenvolvimento e testes (incluindo Testcontainers); em produção, o banco é o Azure SQL Database, serviço gerenciado fora de Docker.
+Backend e frontend são publicados exclusivamente como imagens Docker. O SQL Server roda em Docker somente em desenvolvimento e testes (incluindo Testcontainers); em produção, o banco é o SQL Server da VM da empresa, fora de Docker.
 
 **XII. Testes de integração contra banco real.**
 Regras que dependem do banco (unicidade de vínculo aberto, transações do desligamento) são testadas contra SQL Server real, não contra mocks.
@@ -117,7 +118,7 @@ Valem para todas as features. Os planos escolhem versões exatas e bibliotecas d
 | Camada | Restrição |
 |---|---|
 | Backend | .NET na versão LTS vigente (hoje, .NET 10), ASP.NET Core **Minimal APIs**. Sem controllers, sem MediatR |
-| Dados | SQL Server: Azure SQL Database em produção, SQL Server em contêiner em dev/teste; acesso com Dapper; migrations com DbUp em projeto console separado |
+| Dados | SQL Server: 2017 na VM da empresa em produção, em contêiner na mesma versão principal em dev/teste; acesso com Dapper; migrations com DbUp em projeto console separado |
 | Frontend | React com TypeScript em modo strict, build com Vite. Sem `any` |
 | Identidade | Entra ID (OIDC) para autenticação; papéis `Admin` e `Viewer` |
 | Entrega | Imagens Docker (princípio XI) |
@@ -177,7 +178,7 @@ Consultas que precisam existir:
   em que período.
 ```
 
-### 002-licencas
+### 003-licencas
 
 ```
 Gestão das licenças de software da empresa, sobre as pessoas e ativos da feature 001.
@@ -225,11 +226,11 @@ Consultas que precisam existir:
 - Na tela do ativo: licenças concedidas a ele.
 ```
 
-### 003-acessos-desligamento
+### 004-acessos-desligamento
 
 ```
 Registro de acessos a sistemas e condução do desligamento de colaboradores, sobre as
-features 001 e 002.
+features 001 e 003.
 
 Acessos:
 - Há sistemas em que a pessoa tem conta, mas que não são licença controlada (ERP, VPN,
@@ -270,7 +271,7 @@ Regras adicionais:
   encerra a concessão, mas a tarefa ainda precisa ser marcada.
 ```
 
-### 004-notificacoes
+### 005-notificacoes
 
 ```
 Avisos de risco dentro do Deckard, para que o Admin não precise procurá-los.
@@ -313,7 +314,7 @@ Stack (dentro das restrições da constitution):
 - .NET 10, ASP.NET Core Minimal APIs. Um arquivo de endpoints por área, com
   MapXxxEndpoints(this IEndpointRouteBuilder). Serviços concretos em DI; interface só para
   fronteira externa mockada em teste (leitor do Graph).
-- Azure SQL Database (oferta gratuita, serverless) em produção; SQL Server em contêiner em
+- SQL Server 2017 na VM da empresa em produção; contêiner 2017 (mesma versão principal) em
   dev/teste. Dapper com Microsoft.Data.SqlClient; enums gravados como texto snake_case com
   CHECK; DefaultTypeMap.MatchNamesWithUnderscores = true. SQL em const string; nunca
   interpolar valores; ordenação dinâmica por lista branca de colunas. snake_case, PK
@@ -324,8 +325,8 @@ Stack (dentro das restrições da constitution):
   pt-BR por constraint; 547 -> 400; retries esgotados -> 503.
 - Resiliência sem referência direta ao pacote Polly:
   - Banco: Microsoft.Extensions.Resilience, com um pipeline registrado em DI: retry
-    exponencial + jitter apenas para SqlException com número de erro transitório do Azure SQL
-    (inclui 40613, banco retomando da pausa), dimensionado para cobrir ~1 min, e timeout.
+    exponencial + jitter apenas para SqlException transitória (deadlock 1205 e falhas de
+    transporte), 3 novas tentativas com base de 200 ms e timeout de 15 s por tentativa.
     Em escrita, o retry envolve a transação inteira.
   - Microsoft Graph: retry handler nativo do SDK (respeita Retry-After), configurado
     explicitamente, mais timeout total por chamada. Não empilhar um segundo retry.
@@ -370,14 +371,14 @@ Infraestrutura:
 - Dev: docker compose com SQL Server (:14330); Migrator e API no host.
 - Produção: imagem Docker multi-estágio com API e SPA (wwwroot,
   MapFallbackToFile("index.html")); serviço migrator com restart "no" antes do app;
-  cloudflared com Cloudflare Tunnel, sem porta exposta. Azure SQL Database gratuito, com
-  firewall liberando só o IP público de saída do host e usuário contido sem papel de servidor.
+  cloudflared com Cloudflare Tunnel, sem porta exposta. Banco no SQL Server 2017 da VM, pela
+  rede interna, com login próprio sem papel de servidor (db_owner só no banco deckard).
   .env com permissão 600; ${VAR:?required} no compose.
-- Backup: automático do Azure (restauração point-in-time de 7 dias), restauração testada
+- Backup: job diário que a VM já executa para os outros bancos; restauração testada
   antes da produção.
 ```
 
-### 002-licencas
+### 003-licencas
 
 ```
 Usa a base técnica da 001 sem alterações.
@@ -398,7 +399,7 @@ Decisões fixas:
   manuais. Dicionário skuPartNumber -> nome amigável no código, com fallback.
 ```
 
-### 003-acessos-desligamento
+### 004-acessos-desligamento
 
 ```
 Usa a base técnica da 001 sem alterações.
@@ -415,7 +416,7 @@ Decisões fixas:
 - Atualizar checklist só insere tarefas para itens sem tarefa; nunca altera as existentes.
 ```
 
-### 004-notificacoes
+### 005-notificacoes
 
 ```
 Usa a base técnica da 001 sem alterações.

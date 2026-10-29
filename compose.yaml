@@ -3,7 +3,7 @@ name: deckard
 # Development only: `docker compose up -d db`. Production uses compose.prod.yaml.
 services:
   db:
-    image: mcr.microsoft.com/mssql/server:2025-latest
+    image: mcr.microsoft.com/mssql/server:2017-latest
     restart: unless-stopped
     ports:
       - "14330:1433"          # 14330 avoids clashing with a local SQL Server
@@ -14,7 +14,7 @@ services:
     volumes:
       - mssqldata:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" || exit 1"]
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" || exit 1"]
       interval: 10s
       retries: 10
       start_period: 30s

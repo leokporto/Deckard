@@ -165,7 +165,7 @@ function MovementForm({ asset, kind, onClose }: { asset: AssetDetail; kind: Move
         <Button type="button" variant="outline" onClick={onClose}>
           Cancelar
         </Button>
-        {/* Disabled while pending: the first request after the database pauses can take a minute (FR-033). */}
+        {/* Disabled while pending to avoid double submission. */}
         <Button type="submit" disabled={movement.isPending}>
           Confirmar
         </Button>

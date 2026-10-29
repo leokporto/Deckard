@@ -121,6 +121,7 @@ domínio por enum com FK (mais tabelas e joins sem ganho para listas fixas e cur
   `SELECT ... FROM asset WITH (UPDLOCK, ROWLOCK) WHERE id = @Id` dentro da transação. O lock de
   atualização na linha do ativo serializa escritas concorrentes no mesmo ativo, sem concorrência
   otimista.
+- *Substituído pela [002-sqlserver-vm](../002-sqlserver-vm/research.md) (R7): `READ_COMMITTED_SNAPSHOT` desligado em produção e nos testes.*
 - Isolamento: `READ COMMITTED`. O Azure SQL Database já vem com `READ_COMMITTED_SNAPSHOT ON`; o contêiner
   de teste liga a mesma opção ao criar o banco (R13) para que os testes reproduzam a produção. A correção
   não depende disso: o `UPDLOCK` vem antes da verificação de sobreposição, e cada comando seguinte já vê
@@ -168,6 +169,8 @@ NSubstitute nos testes.
 desde já porque o consentimento de administrador do tenant é um passo manual único.
 
 ## R7. Resiliência do banco (Azure SQL serverless)
+
+> **Substituído pela [002-sqlserver-vm](../002-sqlserver-vm/research.md)** (R2 e R3): retry curto, só transitórios on-prem, espera de ~1 min no startup.
 
 **Decision**: `services.AddResiliencePipeline("sql", ...)` (Microsoft.Extensions.Resilience; o Polly.Core
 entra como dependência transitiva, sem referência direta) com:
@@ -229,6 +232,8 @@ se consultasse o banco, ele nunca pausaria e a cota acabaria em poucos dias.
 
 ## R9. Erros HTTP
 
+> **Mensagem do 503 substituída pela [002-sqlserver-vm](../002-sqlserver-vm/research.md)** (R3): "O banco de dados está indisponível no momento. Tente novamente."
+
 **Decision**: `IExceptionHandler` global + `AddProblemDetails`.
 
 | Exceção | Status | Observação |
@@ -271,6 +276,8 @@ coluna de desligamento só é criada na feature 003, em script novo. Nesta featu
 
 ## R13. Ambientes, deploy e backup
 
+> **Substituído pela [002-sqlserver-vm](../002-sqlserver-vm/research.md)** (R1, R4 a R6): imagem 2017 em dev e testes, fixture sem `READ_COMMITTED_SNAPSHOT`, produção no SQL Server da VM, backup no job da VM.
+
 **Decision**:
 - **Arquivos** (revisão 2026-10-29, durante a T012): `compose.yaml` é o de dev e `compose.prod.yaml` o de
   produção. O plano anterior (produção em `compose.yaml` + dev em `compose.override.yaml` com profiles
@@ -308,6 +315,8 @@ interna; descartado pelo responsável do projeto em favor do Azure SQL, também 
 Respawn para limpar o banco entre testes (dependência nova para cinco `DELETE`).
 
 ## R14. Azure SQL Database gratuito: autenticação, rede e cota
+
+> **Histórico. Substituído pela [002-sqlserver-vm](../002-sqlserver-vm/research.md)** (R4 e R5): o banco de produção é o SQL Server 2017 da VM da empresa.
 
 **Decision**:
 - **Oferta**: General Purpose serverless com `--use-free-limit` (até 10 bancos gratuitos por assinatura;

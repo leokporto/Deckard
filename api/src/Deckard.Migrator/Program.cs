@@ -20,7 +20,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 try
 {
-    // In production the database is usually paused; wait for it to resume before running DbUp.
+    // In production the VM may be restarting together with the host; wait for it before running DbUp.
     // In development the database may not exist yet, so DbUp creates it instead.
     if (!isDevelopment)
     {

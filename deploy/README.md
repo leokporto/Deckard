@@ -1,57 +1,65 @@
 # Deploy do Deckard
 
 Produção: imagem Docker (API + SPA) com `compose.prod.yaml`, acesso pelo Cloudflare Tunnel, banco no
-**Azure SQL Database** na oferta gratuita. Decisões em
-[`specs/001-pessoas-ativos/research.md`](../specs/001-pessoas-ativos/research.md) (R13 e R14).
+**SQL Server 2017 da VM da empresa**, fora de Docker, pela rede interna. Decisões em
+[`specs/002-sqlserver-vm/research.md`](../specs/002-sqlserver-vm/research.md) (R4 a R6, riscos em R9).
 
-Os comandos `az` estão em uma linha cada, para funcionar igual no PowerShell e no Bash.
+As seções 1 a 3 são feitas pelo DBA da VM. A validação completa está em "Contra a VM" de
+[`specs/002-sqlserver-vm/quickstart.md`](../specs/002-sqlserver-vm/quickstart.md).
 
-## 1. Criar o banco gratuito
+## 1. Banco
 
-Pré-requisito: Azure CLI autenticado (`az login`) na assinatura certa e um grupo de recursos.
-
-```bash
-az sql server create --name <servidor> --resource-group <grupo> --location brazilsouth --admin-user <admin> --admin-password <senha-admin>
-az sql db create --name deckard --server <servidor> --resource-group <grupo> --edition GeneralPurpose --family Gen5 --capacity 2 --compute-model Serverless --use-free-limit true --free-limit-exhaustion-behavior AutoPause
-```
-
-- `--use-free-limit true` é o que torna o banco gratuito. Sem ele, o banco é serverless **cobrado**.
-- `AutoPause`: se a cota mensal (100.000 vCore-segundos) acabar, o banco pausa até o dia 1º do mês
-  seguinte e o Deckard mostra a mensagem de indisponibilidade (FR-034). A alternativa `BillOverUsage`
-  mantém o banco no ar com cobrança e **não pode ser desfeita** depois.
-- O login de administrador do servidor (`<admin>`) serve só para a preparação abaixo. Ele **não** vai
-  para nenhuma configuração do Deckard.
-
-## 2. Firewall
-
-O banco aceita conexões só dos IPs liberados. Libere o IP público de saída de onde o Deckard roda:
-primeiro a máquina de desenvolvimento, depois o servidor definitivo.
-
-```bash
-curl https://ifconfig.me
-az sql server firewall-rule create --name deckard-host --server <servidor> --resource-group <grupo> --start-ip-address <ip> --end-ip-address <ip>
-```
-
-- Mantenha **desligado** "Permitir que serviços e recursos do Azure acessem este servidor".
-- A rede da empresa precisa permitir saída TCP na porta 1433.
-- **Quando o IP mudar**, o Deckard responde "banco indisponível" e o log da API mostra o erro `40615`
-  com o IP recusado. Atualize a regra:
-  `az sql server firewall-rule update --name deckard-host --server <servidor> --resource-group <grupo> --start-ip-address <novo-ip> --end-ip-address <novo-ip>`
-
-## 3. Usuário do Deckard
-
-Conecte-se ao banco `deckard` (não ao `master`) como administrador do servidor, pelo editor de consultas
-do portal, pela extensão MSSQL do VS Code ou pelo SSMS, e crie o usuário contido:
+O DBA cria o banco `deckard` na VM. O Migrator só cria o banco em desenvolvimento; em produção ele
+apenas aplica a estrutura dentro do banco existente.
 
 ```sql
-CREATE USER deckard WITH PASSWORD = '<senha forte>';
+CREATE DATABASE deckard;
+ALTER DATABASE deckard SET COMPATIBILITY_LEVEL = 140;
+```
+
+- `READ_COMMITTED_SNAPSHOT` fica desligado (padrão do SQL Server). Não ligue: os testes rodam sem ele.
+- Modelo de recuperação: o que o job de backup espera (seção 5). Se o job não faz backup de log, use
+  `SIMPLE`.
+
+## 2. Login e usuário
+
+Com uma conta de administrador do servidor:
+
+```sql
+CREATE LOGIN deckard WITH PASSWORD = '<senha forte>', CHECK_POLICY = ON, CHECK_EXPIRATION = OFF,
+    DEFAULT_DATABASE = deckard;
+USE deckard;
+CREATE USER deckard FOR LOGIN deckard;
 ALTER ROLE db_owner ADD MEMBER deckard;
 ```
 
-`db_owner` apenas neste banco: o Migrator precisa criar tabelas. O usuário não tem papel no servidor.
+- `db_owner` apenas no banco `deckard`: o Migrator precisa criar tabelas. **Nenhum papel de servidor.**
+- `CHECK_EXPIRATION = OFF`: uma senha que expira derrubaria o Deckard sem aviso.
+- Autenticação SQL, não Windows: o contêiner Linux não entra no domínio.
 
-**Feche a conexão ao terminar.** Uma sessão aberta (inclusive o Object Explorer do SSMS) impede o banco
-de pausar e consome a cota.
+Confira, conectado **com o login `deckard`**:
+
+```sql
+SELECT IS_SRVROLEMEMBER('sysadmin') AS sysadmin, IS_SRVROLEMEMBER('securityadmin') AS securityadmin;
+-- esperado: 0 e 0
+
+USE <outro banco da VM>;                          -- esperado: recusado
+CREATE LOGIN x WITH PASSWORD = 'Teste_123456!';   -- esperado: recusado
+```
+
+Se o `USE <outro banco>` funcionar, aquele banco tem o usuário `guest` habilitado. **Pare a
+implantação e leve ao responsável pelo projeto**: desabilitar o `guest` muda o acesso dos outros
+bancos da VM.
+
+## 3. Rede
+
+A regra de rede atual da VM não muda: ela já aceita conexões da rede interna. Confira:
+
+- O host do Deckard alcança a VM na porta 1433 (por exemplo,
+  `Test-NetConnection <vm> -Port 1433` no Windows ou `nc -vz <vm> 1433` no Linux).
+- A porta 1433 da VM **não** responde de fora da rede interna.
+- Na connection string, use o IP ou o nome totalmente qualificado da VM. Um nome curto do Windows pode
+  não resolver dentro do contêiner.
 
 ## 4. Variáveis e subida
 
@@ -60,49 +68,91 @@ Copie `.env.example` (na raiz do repositório) para `.env`, preencha e proteja:
 ```bash
 chmod 600 .env
 docker compose -f compose.prod.yaml config    # falha se faltar variável obrigatória
-docker compose -f compose.prod.yaml up -d     # o migrator espera o banco acordar, aplica e termina; o app sobe depois
+docker compose -f compose.prod.yaml up -d     # o migrator espera o banco, aplica e termina; o app sobe depois
 ```
 
 Connection string:
 
 ```text
-Server=tcp:<servidor>.database.windows.net,1433;Initial Catalog=deckard;User ID=deckard;Password=<senha>;Encrypt=True;TrustServerCertificate=False;Connect Timeout=30
+Server=<vm>,1433;Database=deckard;User ID=deckard;Password=<senha>;Encrypt=True;TrustServerCertificate=True
 ```
 
-Não acrescente `Min Pool Size`: conexões que nunca fecham impedem a pausa do banco.
+A conexão é criptografada, mas o certificado da VM não é validado (ela não tem certificado de uma CA
+confiável). Veja "Riscos".
 
-## 5. Alerta de cota (FR-035)
+**Se a primeira conexão falhar por TLS** (erro de handshake no log do `migrator`): o SQL Server está
+usando um certificado autoassinado fraco, que o OpenSSL da imagem Linux recusa. A correção é instalar
+na VM um certificado RSA de 2048 bits ou mais (pode ser autoassinado) e reiniciar o serviço do SQL
+Server. Não afrouxe a configuração de TLS da imagem.
 
-No portal: banco `deckard` → **Alertas** → **Criar regra de alerta**.
+## 5. Backup
 
-- Sinal: métrica **Free amount remaining**.
-- Condição: menor que **10.000** (10% da cota mensal).
-- Ação: grupo de ações que envia e-mail ao responsável pelo Deckard.
+O banco `deckard` entra no job de backup diário que a VM já executa para os outros bancos. Nenhum
+script nem cron no host do Docker.
 
-O consumo também aparece em **Visão geral** → *Free monthly vCore amount*.
-
-## Comportamento esperado
-
-- O banco pausa depois de 15 minutos sem conexão (fixo na oferta gratuita).
-- O primeiro acesso depois disso pode levar até cerca de 1 minuto. Passados 5 s, a tela avisa que o
-  banco está sendo iniciado (FR-033). A API repete a tentativa enquanto o banco retoma (erro `40613` no
-  log, em nível Warning).
-- O health check (`/api/health`) não consulta o banco, por isso não impede a pausa.
+- Se o job seleciona "todos os bancos de usuário", o `deckard` entra sozinho. Se usa uma lista, o DBA
+  o acrescenta.
+- Modelo de recuperação: se o job só faz backup completo ou diferencial, deixe o banco em `SIMPLE`
+  (`ALTER DATABASE deckard SET RECOVERY SIMPLE`). Em `FULL` sem backup de log, o log cresce sem limite.
+- Falhas do job seguem o tratamento que a TI já usa para os outros bancos; o Deckard não monitora o
+  backup.
 
 ## 6. Teste de restauração (obrigatório antes da produção)
 
-O Azure guarda backups automáticos e permite restaurar qualquer ponto dos últimos 7 dias. Para
-comprovar que funciona:
+Pré-condição: pelo menos 1 pessoa, 1 ativo e 1 vínculo ativo ↔ pessoa gravados no Deckard **antes**
+do backup testado (podem ser os primeiros registros reais). Não registre nada entre o backup e a
+conferência.
 
-1. Portal → banco `deckard` → **Restaurar** → ponto no tempo de cerca de 1 hora atrás → nome
-   `deckard-restore-test`.
-2. Compare as contagens nos dois bancos:
+1. No banco `deckard`, anote as contagens:
 
    ```sql
-   SELECT (SELECT COUNT(*) FROM person) AS person,
-          (SELECT COUNT(*) FROM asset) AS asset,
-          (SELECT COUNT(*) FROM asset_assignment) AS asset_assignment;
+   SELECT (SELECT COUNT(*) FROM dbo.person) AS person,
+          (SELECT COUNT(*) FROM dbo.asset) AS asset,
+          (SELECT COUNT(*) FROM dbo.asset_assignment) AS asset_assignment;
    ```
 
-3. **Apague `deckard-restore-test` logo em seguida**: o banco restaurado não entra na oferta gratuita
-   e é cobrado enquanto existir.
+2. Descubra os nomes lógicos dos arquivos no backup mais recente:
+
+   ```sql
+   RESTORE FILELISTONLY FROM DISK = '<backup mais recente>';
+   ```
+
+3. Restaure num banco descartável, com arquivos novos:
+
+   ```sql
+   RESTORE DATABASE deckard_restore_test FROM DISK = '<backup mais recente>'
+   WITH MOVE '<nome lógico dos dados>' TO '<pasta de dados>\deckard_restore_test.mdf',
+        MOVE '<nome lógico do log>' TO '<pasta de log>\deckard_restore_test_log.ldf';
+   ```
+
+4. Rode a consulta do passo 1 em `deckard_restore_test`. As três contagens têm de ser iguais às do
+   original. Se não forem, o Deckard não vai para produção até a causa ser entendida e uma nova
+   restauração ser conferida.
+5. Apague o banco de teste: `DROP DATABASE deckard_restore_test;`
+6. Registre o resultado abaixo.
+
+### Histórico do teste
+
+| Data | Arquivo de backup | person | asset | asset_assignment | Resultado |
+|---|---|---|---|---|---|
+
+## Comportamento esperado
+
+- O banco fica sempre ligado: as telas respondem de imediato a qualquer hora.
+- Com a VM ou a rede fora do ar, a tela mostra "O banco de dados está indisponível no momento. Tente
+  novamente." Nada é gravado pela metade. Quando o banco volta, o Deckard volta sozinho, sem reiniciar
+  a aplicação. O número do erro fica no log da API.
+- Se o host e a VM reiniciarem juntos e o SQL Server demorar mais de ~1 min para aceitar conexões, o
+  contêiner `app` reinicia sozinho (`restart: unless-stopped`) até o banco responder. O `migrator` não
+  roda de novo no reboot, só no próximo `docker compose -f compose.prod.yaml up -d`.
+- O health check (`/api/health`) não consulta o banco: uma queda do banco não reinicia o contêiner.
+
+## Riscos
+
+| Risco | Impacto | Tratamento |
+|---|---|---|
+| VM no SQL Server 2017 RTM, sem cumulative update | Falhas de segurança corrigidas desde 2017 continuam abertas; os testes rodam no CU mais recente, não no RTM | Recomendado ao responsável pela VM aplicar o CU mais recente do 2017. Não bloqueia a implantação |
+| `TrustServerCertificate=True` | Conexão criptografada sem validar o servidor: um intermediário na rede interna poderia se passar pela VM | Aceito na rede interna. Revisar se a VM receber certificado de uma CA confiável |
+| Certificado autoassinado fraco recusado pelo OpenSSL | O Deckard não conecta | Detectado na primeira subida (seção 4); correção na VM |
+| Usuário `guest` habilitado em outro banco | O login `deckard` leria esse banco | Detectado na conferência da seção 2; decisão do responsável pelo projeto |
+| Modelo de recuperação `FULL` sem backup de log | O log de transações cresce até encher o disco da VM | Conferido nas seções 1 e 5 |

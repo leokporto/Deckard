@@ -12,12 +12,9 @@ public static partial class SqlErrors
     public const int UniqueConstraint = 2627;
     public const int ConstraintConflict = 547;
 
-    // 40613 is what a paused serverless database returns while it resumes.
-    // Command timeout (-2), firewall (40615) and login (18456) are deliberately not transient.
-    public static readonly IReadOnlySet<int> Transient = new HashSet<int>
-    {
-        40613, 40197, 40501, 49918, 49919, 49920, 4221, 10928, 10929, 1205, 233, 64, 10053, 10054, 10060,
-    };
+    // Deadlock (1205) and transport failures are transient.
+    // Command timeout (-2) and login (18456) are deliberately not.
+    public static readonly IReadOnlySet<int> Transient = new HashSet<int> { 1205, 233, 64, 10053, 10054, 10060 };
 
     public static bool IsTransient(SqlException exception)
     {

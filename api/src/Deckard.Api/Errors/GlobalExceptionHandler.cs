@@ -14,7 +14,7 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
     : IExceptionHandler
 {
     public const string DatabaseUnavailable =
-        "O banco de dados está indisponível no momento. Se o limite gratuito deste mês tiver sido atingido, ele volta no dia 1º.";
+        "O banco de dados está indisponível no momento. Tente novamente.";
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {

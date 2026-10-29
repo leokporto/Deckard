@@ -6,7 +6,6 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useMe } from '@/features/access/useMe'
-import { SlowRequestNotice } from './SlowRequestNotice'
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cn('rounded-md px-3 py-2 text-sm font-medium', isActive ? 'bg-muted' : 'text-muted-foreground hover:text-foreground')
@@ -36,7 +35,6 @@ export function Layout() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">
-        <SlowRequestNotice />
         <UnavailableNotice />
         <Outlet />
       </main>
@@ -45,7 +43,7 @@ export function Layout() {
   )
 }
 
-/** FR-034: a 503 from any query shows the API's explanation instead of a blank screen. */
+/** FR-003 (002): a 503 from any query shows the API's explanation instead of a blank screen. */
 function UnavailableNotice() {
   const queryClient = useQueryClient()
   // Re-render when queries settle so the latest errors are read.

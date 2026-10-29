@@ -7,15 +7,15 @@ namespace Deckard.Infrastructure.Data;
 public static class DatabaseStartup
 {
     /// <summary>
-    /// Waits up to ~2 min for the database: a paused Azure SQL database or a dev container still starting.
-    /// Firewall and login errors are not retried because they need a configuration change.
+    /// Waits up to ~1 min for the database: the VM restarting together with the host, or a dev container
+    /// still starting. Login errors are not retried because they need a configuration change.
     /// </summary>
     public static async Task WaitForDatabaseAsync(string connectionString, Action<string> onRetry, CancellationToken cancellationToken)
     {
         var pipeline = new ResiliencePipelineBuilder()
             .AddRetry(new RetryStrategyOptions
             {
-                MaxRetryAttempts = 10,
+                MaxRetryAttempts = 6,
                 BackoffType = DelayBackoffType.Exponential,
                 UseJitter = true,
                 Delay = TimeSpan.FromSeconds(1),

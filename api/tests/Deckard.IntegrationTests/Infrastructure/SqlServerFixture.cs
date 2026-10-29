@@ -20,7 +20,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         DELETE FROM sync_run;
         """;
 
-    private readonly MsSqlContainer container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
+    private readonly MsSqlContainer container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2017-latest").Build();
 
     public string ConnectionString { get; private set; } = "";
 
@@ -32,12 +32,6 @@ public sealed class SqlServerFixture : IAsyncLifetime
         ConnectionString = new SqlConnectionStringBuilder(master.ConnectionString) { InitialCatalog = "deckard" }.ConnectionString;
 
         MigrationRunner.Run(ConnectionString, ensureDatabase: true);
-
-        // Azure SQL Database runs with READ_COMMITTED_SNAPSHOT ON; mirror it (research R4).
-        await using var connection = new SqlConnection(master.ConnectionString);
-        await connection.OpenAsync();
-        await using var command = new SqlCommand("ALTER DATABASE deckard SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE", connection);
-        await command.ExecuteNonQueryAsync();
     }
 
     public async Task ResetAsync()

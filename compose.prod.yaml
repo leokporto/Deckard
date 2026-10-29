@@ -1,6 +1,6 @@
 name: deckard
 
-# Production only: `docker compose -f compose.prod.yaml up -d`. The database is Azure SQL Database (remote).
+# Production only: `docker compose -f compose.prod.yaml up -d`. The database is SQL Server 2017 on the company VM (internal network).
 # Development uses compose.yaml (SQL Server container only).
 
 services:
@@ -25,7 +25,7 @@ services:
     depends_on:
       migrator: { condition: service_completed_successfully }
     healthcheck:
-      # /api/health never touches the database, so this check does not keep Azure SQL awake.
+      # /api/health never touches the database.
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
       interval: 30s
       timeout: 5s

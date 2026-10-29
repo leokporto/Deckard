@@ -58,13 +58,13 @@ Detalhamento em [`docs/deckard-sdd.md`](docs/deckard-sdd.md).
 | Camada | Tecnologia |
 |---|---|
 | Backend | .NET 10, Minimal APIs |
-| Dados | Azure SQL Database (oferta gratuita), Dapper, DbUp (scripts SQL incrementais e imutáveis) |
+| Dados | SQL Server 2017 (VM da empresa em produção; contêiner 2017 em dev e testes), Dapper, DbUp (scripts SQL incrementais e imutáveis) |
 | Integração | Microsoft.Graph + Azure.Identity, somente leitura |
 | Agendamento | `BackgroundService` + `PeriodicTimer` |
 | Frontend | React 19, TypeScript, Vite, TanStack Query, TanStack Table, react-hook-form + zod, Tailwind CSS v4, shadcn/ui |
 | Autenticação | Entra ID (OIDC), papéis `Admin` e `Viewer`, MSAL no front |
 | Testes | xUnit v3, Shouldly, Testcontainers (SQL Server real), Vitest |
-| Infra | Backend e frontend em imagem Docker única; Azure SQL Database em produção (SQL Server em Docker só em dev e testes); Cloudflare Tunnel |
+| Infra | Backend e frontend em imagem Docker única; SQL Server 2017 na VM da empresa em produção (SQL Server em Docker só em dev e testes); Cloudflare Tunnel |
 
 ## Estrutura de pastas
 
@@ -139,8 +139,8 @@ dotnet test api/Deckard.slnx                         # integração usa Testcont
 ```
 
 Comandos de build, teste e lint em [`CLAUDE.md`](CLAUDE.md). Roteiro de validação em
-[`specs/001-pessoas-ativos/quickstart.md`](specs/001-pessoas-ativos/quickstart.md). Produção (Azure SQL,
-firewall, alerta de cota, restauração) em [`deploy/README.md`](deploy/README.md).
+[`specs/001-pessoas-ativos/quickstart.md`](specs/001-pessoas-ativos/quickstart.md). Produção (SQL Server da VM,
+login, rede, backup e teste de restauração) em [`deploy/README.md`](deploy/README.md).
 
 ## Estado atual
 
@@ -155,5 +155,5 @@ Entra ID. O desenvolvimento segue **Spec-Driven Development** com o Spec Kit, a 
 |---|---|
 | [`docs/deckard-sdd.md`](docs/deckard-sdd.md) | Visão geral, constitution e entradas de specify e plan por feature |
 | `.specify/memory/constitution.md` | Princípios do projeto |
-| `specs/NNN-*/` | Spec, plan e tasks de cada feature (001 a 004) |
+| `specs/NNN-*/` | Spec, plan e tasks de cada feature (001 a 005) |
 | [`CLAUDE.md`](CLAUDE.md) | Orientação para o Claude Code |

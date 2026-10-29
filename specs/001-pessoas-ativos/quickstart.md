@@ -6,8 +6,7 @@ Guia para rodar e validar a feature de ponta a ponta. Contratos em
 ## Pré-requisitos
 
 - .NET SDK 10, Node 22, Docker Desktop (contêineres Linux; o SQL Server pede ~2 GB de memória).
-- Para consultar o banco: extensão MSSQL do VS Code ou SSMS. Feche a conexão ao terminar quando
-  estiver no Azure (conexão aberta impede a pausa e consome a cota).
+- Para consultar o banco: extensão MSSQL do VS Code ou SSMS.
 - Registro de aplicativo no Entra ID, configurado como na seção abaixo.
 - Três contas de teste: uma com `Admin`, uma com `Viewer` e uma sem papel.
 
@@ -109,28 +108,11 @@ anterior no `sessionStorage`.
 | 14 | Marcar `NB-001` como perdido | Vínculo com B encerrado com motivo perda; nova entrega é recusada |
 | 15 | Abrir a linha do tempo de `NB-001` | Vínculos e mudanças de estado intercalados, com autor e momento |
 | 16 | Desabilitar a conta de A no Entra e sincronizar | A desabilitada; vínculos e histórico intactos |
-| 17 | Parar o banco (`docker compose stop db`) e abrir `/ativos` | Erro 503 com a mensagem pt-BR da FR-034 (conexão recusada não é transitória, então vem sem esperar as tentativas); log com o número do erro |
+| 17 | Parar o banco (`docker compose stop db`) e abrir `/ativos` | Erro 503 com a mensagem "O banco de dados está indisponível no momento. Tente novamente." (FR-003 da [002-sqlserver-vm](../002-sqlserver-vm/spec.md); conexão recusada não é transitória, então vem sem esperar as tentativas); log com o número do erro |
 
 ## Produção (validação antes do go-live)
 
-> **Não executado.** O banco de produção vai sair do Azure SQL para o SQL Server da VM
-> (`sqlserver-vm-sdd.md`), e estes passos serão reescritos pela nova spec.
-
-Primeiro na máquina de desenvolvimento, depois no servidor definitivo; muda só o IP liberado no firewall
-do Azure SQL. Preparação do banco (oferta gratuita, firewall, usuário contido `deckard`, alerta de cota)
-em `deploy/README.md`; decisões em [research.md](research.md) R13 e R14.
-
-```bash
-docker compose -f compose.prod.yaml config   # falha se faltar variável obrigatória
-docker compose -f compose.prod.yaml up -d    # migrator espera o banco acordar, aplica e termina; app sobe depois
-```
-
-| # | Passo | Resultado esperado |
-|---|---|---|
-| P1 | `docker compose -f compose.prod.yaml ps` | Nenhuma porta publicada; acesso só pelo Cloudflare Tunnel |
-| P2 | Rodar o `migrator` de novo | Termina sem aplicar nada |
-| P3 | Deixar o Deckard sem uso por 30 min e conferir o banco no portal | Estado "Paused" (nenhuma conexão presa; o healthcheck não toca o banco) |
-| P4 | Com o banco pausado, abrir `/ativos` | A tela demora até ~1 min e carrega, sem erro; log mostra retries com 40613 |
-| P5 | Remover temporariamente a regra de firewall do IP atual e abrir `/ativos` | 503 em pt-BR; log com erro 40615 e o IP recusado; recolocar a regra |
-| P6 | Teste de restauração (`deploy/README.md`): restaurar o banco num ponto de 1 h atrás como banco novo | Contagens de `person`, `asset` e `asset_assignment` conferem; banco restaurado apagado em seguida (não é gratuito) |
-| P7 | Portal: métrica *Free amount remaining* | Alerta configurado para < 10.000 vCore-segundos |
+Substituída pela [002-sqlserver-vm](../002-sqlserver-vm/spec.md): o banco de produção é o SQL Server
+2017 da VM da empresa. Os passos estão em "Contra a VM" de
+[`specs/002-sqlserver-vm/quickstart.md`](../002-sqlserver-vm/quickstart.md), e a preparação do banco em
+`deploy/README.md`.

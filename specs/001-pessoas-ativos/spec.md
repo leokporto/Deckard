@@ -217,8 +217,11 @@ conferir o resumo e o estado das pessoas; disparar de novo e verificar que nada 
 - Primeiro acesso depois de um período sem uso: o banco de dados pode levar até ~1 minuto para
   responder. A tela mostra o carregamento e, passados 5 s, o aviso de que o banco está sendo
   iniciado (FR-033); a operação não falha por causa dessa espera.
+  *Alterado pela [002-sqlserver-vm](../002-sqlserver-vm/spec.md): deixa de existir (o banco não
+  pausa).*
 - Cota gratuita mensal do banco esgotada: o Deckard fica indisponível até o primeiro dia do mês
   seguinte, sem perda de dados; toda tela mostra a mensagem de indisponibilidade de FR-034.
+  *Alterado pela [002-sqlserver-vm](../002-sqlserver-vm/spec.md): deixa de existir (não há cota).*
 
 ## Requirements *(mandatory)*
 
@@ -327,12 +330,17 @@ conferir o resumo e o estado das pessoas; disparar de novo e verificar que nada 
   pode levar até 1 minuto". A sincronização com o Entra ID não dispara esse aviso: ela tem indicador
   próprio e pode demorar por causa do Entra, não do banco. A espera de até ~1 minuto no primeiro acesso após inatividade MUST NOT
   resultar em erro.
+  *Alterado pela [002-sqlserver-vm](../002-sqlserver-vm/spec.md): revogado (FR-001 e FR-002 da
+  002).*
 - **FR-034**: Banco de dados indisponível depois das tentativas (inclusive por cota gratuita mensal
   esgotada) MUST resultar em mensagem pt-BR "O banco de dados está indisponível no momento. Se o
   limite gratuito deste mês tiver sido atingido, ele volta no dia 1º.", sem alterar nem perder dados.
   Ficar indisponível até a virada do mês por cota esgotada é aceito.
+  *Alterado pela [002-sqlserver-vm](../002-sqlserver-vm/spec.md): substituído pelo FR-003 da 002
+  ("O banco de dados está indisponível no momento. Tente novamente.").*
 - **FR-035**: O responsável pelo sistema MUST ser avisado (alerta do provedor do banco) quando
   restarem 10% ou menos da cota gratuita mensal.
+  *Alterado pela [002-sqlserver-vm](../002-sqlserver-vm/spec.md): revogado (FR-004 da 002).*
 
 ### Key Entities
 
@@ -356,6 +364,8 @@ conferir o resumo e o estado das pessoas; disparar de novo e verificar que nada 
 - **SC-001**: Para qualquer ativo em uso, um usuário responde "quem usou esta máquina antes e em
   que período" em menos de 30 segundos a partir da tela da pessoa ou do ativo, sem contar a retomada
   do banco no primeiro acesso após inatividade (FR-033).
+  *Alterado pela [002-sqlserver-vm](../002-sqlserver-vm/spec.md): ressalva removida (SC-001 da
+  002).*
 - **SC-002**: Após o cadastro inicial, 100% dos ativos da empresa (~40) têm estado e detentor
   atual registrados no Deckard.
 - **SC-003**: 100% das entregas, devoluções, transferências e mudanças de estado têm autor e
@@ -386,3 +396,6 @@ conferir o resumo e o estado das pessoas; disparar de novo e verificar que nada 
   de respostas imediatas na percepção do usuário, exceto no primeiro acesso após ~15 min sem uso,
   quando o banco de dados (plano gratuito, que pausa sem uso) é retomado e a resposta pode levar até ~1 minuto
   (FR-033).
+  *Alterado pela [002-sqlserver-vm](../002-sqlserver-vm/spec.md): ressalva do primeiro acesso
+  removida. A numeração das features seguintes também muda: licenças, desligamento e notificações
+  passam a ser 003, 004 e 005.*

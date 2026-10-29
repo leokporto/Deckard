@@ -6,13 +6,13 @@ namespace Deckard.UnitTests.Data;
 public class SqlErrorsTests
 {
     [Theory]
-    [InlineData(40613)]
     [InlineData(1205)]
+    [InlineData(10054)]
     public void Transient_numbers_are_retried(int number) =>
         SqlErrors.IsTransientNumber(number).ShouldBeTrue();
 
     [Theory]
-    [InlineData(40615)]
+    [InlineData(40613)]
     [InlineData(18456)]
     [InlineData(-2)]
     [InlineData(2601)]

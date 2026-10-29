@@ -11,8 +11,8 @@ public static class SqlResilience
     public const string PipelineName = "sql";
 
     /// <summary>
-    /// 8 attempts with exponential backoff cover a paused database resuming (~1 min). The 90 s total
-    /// stays below the 100 s after which Cloudflare ends the request (research R7).
+    /// Up to 4 executions of 15 s each, below the 100 s after which Cloudflare ends the request
+    /// (specs/002-sqlserver-vm research R2).
     /// </summary>
     public static IServiceCollection AddSqlResilience(this IServiceCollection services)
     {
@@ -21,14 +21,12 @@ public static class SqlResilience
             var logger = context.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Deckard.Database");
 
             builder
-                .AddTimeout(TimeSpan.FromSeconds(90))
                 .AddRetry(new RetryStrategyOptions
                 {
-                    MaxRetryAttempts = 7,
+                    MaxRetryAttempts = 3,
                     BackoffType = DelayBackoffType.Exponential,
                     UseJitter = true,
-                    Delay = TimeSpan.FromSeconds(1),
-                    MaxDelay = TimeSpan.FromSeconds(20),
+                    Delay = TimeSpan.FromMilliseconds(200),
                     ShouldHandle = new PredicateBuilder().Handle<SqlException>(SqlErrors.IsTransient),
                     OnRetry = args =>
                     {
@@ -39,7 +37,7 @@ public static class SqlResilience
                         return ValueTask.CompletedTask;
                     },
                 })
-                .AddTimeout(TimeSpan.FromSeconds(30));
+                .AddTimeout(TimeSpan.FromSeconds(15));
         });
 
         return services;

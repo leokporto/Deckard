@@ -36,10 +36,7 @@ async function getToken(): Promise<string> {
   }
 }
 
-/**
- * Calls the API with the user's token. No client-side timeout: the first request after the
- * database auto-pauses can take about a minute (FR-033).
- */
+/** Calls the API with the user's token. */
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = await getToken()
   const headers = new Headers(init?.headers)

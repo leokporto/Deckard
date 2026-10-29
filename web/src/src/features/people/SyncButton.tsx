@@ -33,8 +33,6 @@ export function SyncButton() {
     queryFn: () => apiFetch<{ run: SyncRun | null }>('/api/sync/entra/last'),
   })
   const sync = useMutation({
-    // Excluded from the "database is starting" notice: a slow sync is usually Entra, not the database (FR-033).
-    mutationKey: ['sync-entra'],
     mutationFn: () => apiFetch<SyncRun>('/api/sync/entra', { method: 'POST' }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: lastSyncKey }),
   })
