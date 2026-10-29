@@ -1,34 +1,38 @@
 <!--
 Sync Impact Report
 ==================
-Version change: (template, sem versão) → 1.0.0
-Bump rationale: primeira ratificação; todos os placeholders do template substituídos.
+Version change: 2.0.0 → 2.0.1
+Bump rationale: PATCH. Esclarecimento do princípio X: a exigência de autenticação vale para as rotas da
+API; os arquivos estáticos da SPA (incluindo o fallback para index.html) são públicos, porque a SPA
+precisa carregar antes do login. Achado C1 do /speckit-analyze, aprovado pelo responsável pelo projeto
+em 2026-10-29. Nenhum artefato dependente muda de comportamento.
 
-Princípios definidos (template tinha 5 slots; o projeto define 13):
-  I. Escala pequena é premissa, não limitação
-  II. Simplicidade antes de completude
-  III. Histórico é imutável
-  IV. Entra ID como fonte da verdade, somente leitura
-  V. Nada é revogado sem ação humana
-  VI. Sinalizar em vez de bloquear
-  VII. O schema SQL é a fonte da verdade
-  VIII. Contratos HTTP explícitos
-  IX. Resiliência nas dependências externas
-  X. Segurança por padrão
-  XI. Deploy em containers
-  XII. Testes de integração contra banco real
-  XIII. Idiomas
+Histórico anterior:
 
-Seções adicionadas:
-  - Restrições de Plataforma ([SECTION_2_NAME])
-  - Fluxo de Desenvolvimento ([SECTION_3_NAME]), derivado de CLAUDE.md
-  - Governança
+Version change: 1.0.0 → 2.0.0
+Bump rationale: MAJOR. O banco de dados deixa de ser PostgreSQL e passa a ser SQL Server (Azure SQL
+Database em produção, SQL Server em contêiner em desenvolvimento e testes). Redefine de forma incompatível
+os princípios IX, XI e XII e a restrição de plataforma "Dados".
 
-Seções removidas: nenhuma.
+Razão registrada (aprovada pelo responsável pelo projeto em 2026-10-29): usar a oferta gratuita do Azure
+SQL Database (General Purpose serverless, 100.000 vCore-segundos/mês) como banco de produção, sem servidor
+de banco a manter e com backup gerenciado. Nenhuma task da 001 havia sido executada; não há dado nem
+migration aplicada a migrar.
 
-Templates dependentes: não alterados por este comando (leem a constitution em tempo de execução).
+Princípios modificados:
+  IX. Resiliência nas dependências externas: "PostgreSQL" → "banco de dados"
+  XI. Deploy em containers: banco de produção é o Azure SQL Database (serviço gerenciado); SQL Server em
+      Docker só em desenvolvimento e testes
+  XII. Testes de integração contra banco real: "PostgreSQL real" → "SQL Server real"
 
-TODOs: nenhum. RATIFICATION_DATE definido como a data desta primeira adoção (2026-10-28).
+Seções modificadas:
+  - Restrições de Plataforma, linha "Dados"
+
+Seções adicionadas/removidas: nenhuma.
+
+Artefatos dependentes atualizados: CLAUDE.md, README.md, deckard-sdd.md,
+  specs/001-pessoas-ativos/{plan,research,data-model,quickstart}.md.
+Pendente: specs/001-pessoas-ativos/tasks.md ainda descreve PostgreSQL; regenerar com /speckit-tasks.
 -->
 
 # Deckard Constitution
@@ -94,7 +98,7 @@ reescrever destrói exatamente essa resposta.
 
 ### IX. Resiliência nas dependências externas
 
-- Toda chamada a dependência externa (PostgreSQL, Microsoft Graph) DEVE ter política de retry com
+- Toda chamada a dependência externa (banco de dados, Microsoft Graph) DEVE ter política de retry com
   backoff exponencial e jitter, restrita a falhas transitórias, além de timeout.
 - Retry só se aplica a operações idempotentes ou à transação inteira, NUNCA a um passo isolado
   dentro de uma transação.
@@ -102,7 +106,8 @@ reescrever destrói exatamente essa resposta.
 
 ### X. Segurança por padrão
 
-- Toda rota exige autenticação, exceto o health check.
+- Toda rota da API exige autenticação, exceto o health check. Os arquivos estáticos da SPA (incluindo o
+  fallback para `index.html`) são públicos: a SPA precisa carregar antes do login e não contém dados.
 - Escrita exige o papel Admin.
 - Nenhum segredo é versionado.
 - Segredo obrigatório ausente impede a aplicação de iniciar.
@@ -110,13 +115,13 @@ reescrever destrói exatamente essa resposta.
 ### XI. Deploy em containers
 
 - Backend e frontend são publicados exclusivamente como imagens Docker.
-- O PostgreSQL roda em Docker somente em desenvolvimento e testes (incluindo Testcontainers); em
-  produção, ele é uma instância fora de Docker.
+- O SQL Server roda em Docker somente em desenvolvimento e testes (incluindo Testcontainers); em
+  produção, o banco é o Azure SQL Database, serviço gerenciado fora de Docker.
 
 ### XII. Testes de integração contra banco real
 
 - Regras que dependem do banco (unicidade de vínculo aberto, transações do desligamento) DEVEM ser
-  testadas contra PostgreSQL real, não contra mocks.
+  testadas contra SQL Server real, não contra mocks.
 
 ### XIII. Idiomas
 
@@ -130,7 +135,7 @@ Valem para todas as features. Os planos escolhem versões exatas e bibliotecas d
 | Camada     | Restrição                                                                                       |
 |------------|-------------------------------------------------------------------------------------------------|
 | Backend    | .NET na versão LTS vigente (hoje, .NET 10), ASP.NET Core Minimal APIs. Sem controllers, sem MediatR |
-| Dados      | PostgreSQL; acesso com Dapper; migrations com DbUp em projeto console separado                  |
+| Dados      | SQL Server: Azure SQL Database em produção, SQL Server em contêiner em dev/teste; acesso com Dapper; migrations com DbUp em projeto console separado |
 | Frontend   | React com TypeScript em modo strict, build com Vite. Sem `any`                                  |
 | Identidade | Entra ID (OIDC) para autenticação; papéis Admin e Viewer                                        |
 | Entrega    | Imagens Docker (princípio XI)                                                                   |
@@ -154,4 +159,4 @@ Valem para todas as features. Os planos escolhem versões exatas e bibliotecas d
 - Todo plan DEVE verificar conformidade com esta constitution antes do design (Constitution Check)
   e justificar explicitamente qualquer exceção.
 
-**Version**: 1.0.0 | **Ratified**: 2026-10-28 | **Last Amended**: 2026-10-28
+**Version**: 2.0.1 | **Ratified**: 2026-10-28 | **Last Amended**: 2026-10-29

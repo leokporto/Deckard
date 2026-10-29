@@ -31,9 +31,9 @@ web/src/                          raiz npm; código-fonte em web/src/src/
 ## Comandos
 
 ```bash
-docker compose up -d db adminer                    # Postgres :5433, Adminer :8081
+docker compose up -d db                            # SQL Server :14330
 dotnet build api/Deckard.slnx
-dotnet test  api/Deckard.slnx
+dotnet test  api/Deckard.slnx                      # o global.json da raiz liga o Microsoft.Testing.Platform
 dotnet run   --project api/src/Deckard.Migrator
 dotnet watch --project api/src/Deckard.Api         # :5080
 
@@ -41,10 +41,11 @@ cd web/src
 npm run dev                                        # :5173, proxy /api -> :5080
 npm run build
 npm run lint
-npx tsc --noEmit
+npx tsc --noEmit -p tsconfig.app.json
+npx vitest run
 ```
 
-Os testes usam xUnit v3 sobre Microsoft.Testing.Platform; filtros vão depois de `--`:
+Os testes usam xUnit v3 sobre Microsoft.Testing.Platform (ligado pelo `global.json` da raiz); filtros vão depois de `--`:
 
 ```bash
 dotnet test api/tests/Deckard.UnitTests/Deckard.UnitTests.csproj -- --filter-method "*Name*"
@@ -60,4 +61,4 @@ dotnet test api/tests/Deckard.UnitTests/Deckard.UnitTests.csproj -- --filter-met
 6. O Entra ID é somente leitura.
 7. Nenhum segredo versionado: `dotnet user-secrets` em dev, variáveis de ambiente em produção.
 8. TypeScript strict, sem `any`. Dado da API mora no TanStack Query.
-9. Testes de integração contra Postgres real (Testcontainers), com `TRUNCATE` entre testes.
+9. Testes de integração contra SQL Server real (Testcontainers), com `DELETE` de todas as tabelas entre testes.

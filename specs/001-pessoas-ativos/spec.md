@@ -31,6 +31,17 @@ do ativo e visão da pessoa com quem usou cada máquina antes."
 - Q: Quais contas do Entra ID a sincronização traz como pessoas? → A: Só contas de membro (não
   convidadas) com pelo menos uma licença Microsoft atribuída.
 
+### Session 2026-10-29
+
+- Q: Quando alguém abre o Deckard com o banco pausado (o primeiro acesso pode levar até ~1 minuto), o
+  que a tela deve mostrar enquanto espera? → A: Indicador de carregamento normal; passados ~5 s, aviso
+  "O banco de dados está sendo iniciado, isso pode levar até 1 minuto"; depois a tela carrega
+  normalmente.
+- Q: Se a cota gratuita mensal do banco acabar antes do fim do mês, o Deckard pode ficar fora do ar
+  até o mês virar? → A: Sim. O banco pausa até a virada do mês; as telas mostram mensagem de
+  indisponibilidade que cita o limite gratuito como causa possível; um alerta avisa o responsável
+  quando restarem 10% da cota.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Entrar no sistema conforme o papel e ver as pessoas (Priority: P1)
@@ -203,6 +214,11 @@ conferir o resumo e o estado das pessoas; disparar de novo e verificar que nada 
   virtuais continuam apontando para ele.
 - Ativo nunca é excluído; deixar de usá-lo é mudar o estado para "desativado".
 - Terceirizado que deixa de prestar serviço é desativado, não excluído; o histórico permanece.
+- Primeiro acesso depois de um período sem uso: o banco de dados pode levar até ~1 minuto para
+  responder. A tela mostra o carregamento e, passados 5 s, o aviso de que o banco está sendo
+  iniciado (FR-033); a operação não falha por causa dessa espera.
+- Cota gratuita mensal do banco esgotada: o Deckard fica indisponível até o primeiro dia do mês
+  seguinte, sem perda de dados; toda tela mostra a mensagem de indisponibilidade de FR-034.
 
 ## Requirements *(mandatory)*
 
@@ -304,6 +320,20 @@ conferir o resumo e o estado das pessoas; disparar de novo e verificar que nada 
 
 - **FR-032**: Toda a interface MUST estar em português (pt-BR).
 
+**Disponibilidade**
+
+- **FR-033**: Quando uma tela ou operação demorar 5 s ou mais para responder, a interface MUST
+  manter o indicador de carregamento e exibir o aviso "O banco de dados está sendo iniciado, isso
+  pode levar até 1 minuto". A sincronização com o Entra ID não dispara esse aviso: ela tem indicador
+  próprio e pode demorar por causa do Entra, não do banco. A espera de até ~1 minuto no primeiro acesso após inatividade MUST NOT
+  resultar em erro.
+- **FR-034**: Banco de dados indisponível depois das tentativas (inclusive por cota gratuita mensal
+  esgotada) MUST resultar em mensagem pt-BR "O banco de dados está indisponível no momento. Se o
+  limite gratuito deste mês tiver sido atingido, ele volta no dia 1º.", sem alterar nem perder dados.
+  Ficar indisponível até a virada do mês por cota esgotada é aceito.
+- **FR-035**: O responsável pelo sistema MUST ser avisado (alerta do provedor do banco) quando
+  restarem 10% ou menos da cota gratuita mensal.
+
 ### Key Entities
 
 - **Pessoa**: alguém que pode receber ativos. Origem (Entra ID ou manual), nome, e-mail, cargo,
@@ -324,7 +354,8 @@ conferir o resumo e o estado das pessoas; disparar de novo e verificar que nada 
 ### Measurable Outcomes
 
 - **SC-001**: Para qualquer ativo em uso, um usuário responde "quem usou esta máquina antes e em
-  que período" em menos de 30 segundos a partir da tela da pessoa ou do ativo.
+  que período" em menos de 30 segundos a partir da tela da pessoa ou do ativo, sem contar a retomada
+  do banco no primeiro acesso após inatividade (FR-033).
 - **SC-002**: Após o cadastro inicial, 100% dos ativos da empresa (~40) têm estado e detentor
   atual registrados no Deckard.
 - **SC-003**: 100% das entregas, devoluções, transferências e mudanças de estado têm autor e
@@ -352,4 +383,6 @@ conferir o resumo e o estado das pessoas; disparar de novo e verificar que nada 
   sinal de "ativo com pessoa desabilitada" será tratado em 004.
 - Não há exclusão de nenhum registro; não há importação/exportação CSV.
 - Escala: ~30 pessoas, ~40 ativos, 1–3 usuários simultâneos; nenhum requisito de desempenho além
-  de respostas imediatas na percepção do usuário.
+  de respostas imediatas na percepção do usuário, exceto no primeiro acesso após ~15 min sem uso,
+  quando o banco de dados (plano gratuito, que pausa sem uso) é retomado e a resposta pode levar até ~1 minuto
+  (FR-033).

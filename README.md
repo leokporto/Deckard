@@ -58,13 +58,13 @@ Detalhamento em [`docs/deckard-sdd.md`](docs/deckard-sdd.md).
 | Camada | Tecnologia |
 |---|---|
 | Backend | .NET 10, Minimal APIs |
-| Dados | PostgreSQL 17, Dapper, DbUp (scripts SQL incrementais e imutáveis) |
+| Dados | Azure SQL Database (oferta gratuita), Dapper, DbUp (scripts SQL incrementais e imutáveis) |
 | Integração | Microsoft.Graph + Azure.Identity, somente leitura |
 | Agendamento | `BackgroundService` + `PeriodicTimer` |
 | Frontend | React 19, TypeScript, Vite, TanStack Query, TanStack Table, react-hook-form + zod, Tailwind CSS v4, shadcn/ui |
 | Autenticação | Entra ID (OIDC), papéis `Admin` e `Viewer`, MSAL no front |
-| Testes | xUnit v3, Shouldly, Testcontainers (Postgres real), Vitest |
-| Infra | Backend e frontend em imagem Docker única; PostgreSQL nativo em produção (Docker só em dev e testes); Cloudflare Tunnel |
+| Testes | xUnit v3, Shouldly, Testcontainers (SQL Server real), Vitest |
+| Infra | Backend e frontend em imagem Docker única; Azure SQL Database em produção (SQL Server em Docker só em dev e testes); Cloudflare Tunnel |
 
 ## Estrutura de pastas
 
@@ -89,20 +89,65 @@ specs/                        artefatos do Spec Kit (spec, plan, tasks)
 
 ## Como rodar em desenvolvimento
 
-```bash
-docker compose up -d db adminer                      # Postgres em :5433, Adminer em :8081
+Pré-requisitos: .NET SDK 10, Node 22 e Docker Desktop.
 
-dotnet run   --project api/src/Deckard.Migrator      # aplica as migrations
+### Registro do aplicativo no Entra ID
+
+Um registro para a API e a SPA:
+
+- app roles `Admin` e `Viewer`, atribuídos a usuários ou grupos;
+- escopo exposto `access_as_user`;
+- plataforma SPA com redirect `http://localhost:5173` (e a URL de produção);
+- segredo de cliente e permissões de **aplicação** `User.Read.All` e `Organization.Read.All`, com
+  consentimento de administrador.
+
+### Segredos de desenvolvimento
+
+O SQL Server de dev roda em contêiner; a senha `sa` está no `compose.yaml` (contêiner local
+descartável).
+
+```bash
+CS="Server=localhost,14330;Database=deckard;User ID=sa;Password=<senha do compose.yaml>;Encrypt=True;TrustServerCertificate=True"
+dotnet user-secrets --project api/src/Deckard.Api      set "Deckard:Database:ConnectionString" "$CS"
+dotnet user-secrets --project api/src/Deckard.Migrator set "Deckard:Database:ConnectionString" "$CS"
+dotnet user-secrets --project api/src/Deckard.Api set "Deckard:Entra:TenantId"     "<tenant-id>"
+dotnet user-secrets --project api/src/Deckard.Api set "Deckard:Entra:ClientId"     "<client-id>"
+dotnet user-secrets --project api/src/Deckard.Api set "Deckard:Entra:ClientSecret" "<segredo>"
+dotnet user-secrets --project api/src/Deckard.Api set "Deckard:Entra:Audience"     "api://<client-id>"
+```
+
+Frontend, em `web/src/.env.local`: `VITE_ENTRA_TENANT_ID`, `VITE_ENTRA_CLIENT_ID` e
+`VITE_API_SCOPE=api://<client-id>/access_as_user`.
+
+### Subir
+
+```bash
+docker compose up -d db                              # SQL Server em :14330
+
+dotnet run   --project api/src/Deckard.Migrator      # cria o banco (dev) e aplica as migrations
 dotnet watch --project api/src/Deckard.Api           # API em :5080
 
 cd web/src && npm run dev                            # frontend em :5173, proxy /api
 ```
 
-Comandos de build, teste e lint em [`CLAUDE.md`](CLAUDE.md).
+Para consultar o banco, use a extensão MSSQL do VS Code ou o SSMS.
+
+Testes (o `global.json` da raiz liga o Microsoft.Testing.Platform):
+
+```bash
+dotnet test api/Deckard.slnx                         # integração usa Testcontainers (exige Docker)
+```
+
+Comandos de build, teste e lint em [`CLAUDE.md`](CLAUDE.md). Roteiro de validação em
+[`specs/001-pessoas-ativos/quickstart.md`](specs/001-pessoas-ativos/quickstart.md). Produção (Azure SQL,
+firewall, alerta de cota, restauração) em [`deploy/README.md`](deploy/README.md).
 
 ## Estado atual
 
-Scaffold da solution e do frontend criado; **nenhuma regra de negócio implementada**. O desenvolvimento segue **Spec-Driven Development** com o Spec Kit, a partir de [`docs/deckard-sdd.md`](docs/deckard-sdd.md). A primeira feature (`001-pessoas-ativos`) também corrige as pendências do scaffold e estabelece a base técnica.
+Feature `001-pessoas-ativos` implementada: acesso por papéis, pessoas (Entra ID e terceirizados),
+ativos com histórico append-only, linha do tempo, detentores anteriores e sincronização manual com o
+Entra ID. O desenvolvimento segue **Spec-Driven Development** com o Spec Kit, a partir de
+[`docs/deckard-sdd.md`](docs/deckard-sdd.md).
 
 ## Documentação
 

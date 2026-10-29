@@ -1,0 +1,41 @@
+name: deckard
+
+# Production only: `docker compose -f compose.prod.yaml up -d`. The database is Azure SQL Database (remote).
+# Development uses compose.yaml (SQL Server container only).
+
+services:
+  migrator:
+    build: { context: ., dockerfile: Dockerfile }
+    restart: "no"
+    entrypoint: ["dotnet", "/app/migrator/Deckard.Migrator.dll"]
+    environment:
+      Deckard__Database__ConnectionString: ${Deckard__Database__ConnectionString:?required}
+
+  app:
+    build: { context: ., dockerfile: Dockerfile }
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      TZ: America/Sao_Paulo
+      Deckard__Database__ConnectionString: ${Deckard__Database__ConnectionString:?required}
+      Deckard__Entra__TenantId: ${Deckard__Entra__TenantId:?required}
+      Deckard__Entra__ClientId: ${Deckard__Entra__ClientId:?required}
+      Deckard__Entra__ClientSecret: ${Deckard__Entra__ClientSecret:?required}
+      Deckard__Entra__Audience: ${Deckard__Entra__Audience:?required}
+    depends_on:
+      migrator: { condition: service_completed_successfully }
+    healthcheck:
+      # /api/health never touches the database, so this check does not keep Azure SQL awake.
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?required}
+    depends_on:
+      app: { condition: service_started }

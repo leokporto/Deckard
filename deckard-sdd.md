@@ -96,16 +96,16 @@ Não há ORM nem migration gerada por código. Script de migration aplicado nunc
 Todo endpoint retorna `TypedResults` e declara na assinatura todos os resultados possíveis com `Results<...>` (ex.: `Results<Ok<AssetResponse>, NotFound<ProblemDetails>, ValidationProblem>`). Erros de validação retornam `ValidationProblem` (400). Todos os demais erros retornam `ProblemDetails` (RFC 9457) com o status HTTP correto. Não se usa `IResult` genérico nem `Results.*` não tipado.
 
 **IX. Resiliência nas dependências externas.**
-Toda chamada a dependência externa (PostgreSQL, Microsoft Graph) tem política de retry com backoff exponencial e jitter, restrita a falhas transitórias, além de timeout. Retry só se aplica a operações idempotentes ou à transação inteira, nunca a um passo isolado dentro de uma transação. Esgotadas as tentativas, a falha é registrada em log e propagada como erro, nunca engolida.
+Toda chamada a dependência externa (banco de dados, Microsoft Graph) tem política de retry com backoff exponencial e jitter, restrita a falhas transitórias, além de timeout. Retry só se aplica a operações idempotentes ou à transação inteira, nunca a um passo isolado dentro de uma transação. Esgotadas as tentativas, a falha é registrada em log e propagada como erro, nunca engolida.
 
 **X. Segurança por padrão.**
-Toda rota exige autenticação, exceto o health check. Escrita exige o papel `Admin`. Nenhum segredo é versionado. Segredo obrigatório ausente impede a aplicação de iniciar.
+Toda rota da API exige autenticação, exceto o health check; os arquivos estáticos da SPA são públicos. Escrita exige o papel `Admin`. Nenhum segredo é versionado. Segredo obrigatório ausente impede a aplicação de iniciar.
 
 **XI. Deploy em containers.**
-Backend e frontend são publicados exclusivamente como imagens Docker. O PostgreSQL roda em Docker somente em desenvolvimento e testes (incluindo Testcontainers); em produção, ele é uma instância fora de Docker.
+Backend e frontend são publicados exclusivamente como imagens Docker. O SQL Server roda em Docker somente em desenvolvimento e testes (incluindo Testcontainers); em produção, o banco é o Azure SQL Database, serviço gerenciado fora de Docker.
 
 **XII. Testes de integração contra banco real.**
-Regras que dependem do banco (unicidade de vínculo aberto, transações do desligamento) são testadas contra PostgreSQL real, não contra mocks.
+Regras que dependem do banco (unicidade de vínculo aberto, transações do desligamento) são testadas contra SQL Server real, não contra mocks.
 
 **XIII. Idiomas.**
 Código, identificadores, comentários e mensagens de log em inglês. Interface e documentação em português (pt-BR).
@@ -117,7 +117,7 @@ Valem para todas as features. Os planos escolhem versões exatas e bibliotecas d
 | Camada | Restrição |
 |---|---|
 | Backend | .NET na versão LTS vigente (hoje, .NET 10), ASP.NET Core **Minimal APIs**. Sem controllers, sem MediatR |
-| Dados | PostgreSQL; acesso com Dapper; migrations com DbUp em projeto console separado |
+| Dados | SQL Server: Azure SQL Database em produção, SQL Server em contêiner em dev/teste; acesso com Dapper; migrations com DbUp em projeto console separado |
 | Frontend | React com TypeScript em modo strict, build com Vite. Sem `any` |
 | Identidade | Entra ID (OIDC) para autenticação; papéis `Admin` e `Viewer` |
 | Entrega | Imagens Docker (princípio XI) |
@@ -313,17 +313,19 @@ Stack (dentro das restrições da constitution):
 - .NET 10, ASP.NET Core Minimal APIs. Um arquivo de endpoints por área, com
   MapXxxEndpoints(this IEndpointRouteBuilder). Serviços concretos em DI; interface só para
   fronteira externa mockada em teste (leitor do Graph).
-- PostgreSQL 17. Dapper com NpgsqlDataSource singleton, MapEnum<T>() para enums,
-  DefaultTypeMap.MatchNamesWithUnderscores = true. SQL em const string; nunca interpolar
-  valores; ordenação dinâmica por lista branca de colunas. snake_case, PK identity,
-  timestamptz em UTC.
+- Azure SQL Database (oferta gratuita, serverless) em produção; SQL Server em contêiner em
+  dev/teste. Dapper com Microsoft.Data.SqlClient; enums gravados como texto snake_case com
+  CHECK; DefaultTypeMap.MatchNamesWithUnderscores = true. SQL em const string; nunca
+  interpolar valores; ordenação dinâmica por lista branca de colunas. snake_case, PK
+  identity, datetimeoffset em UTC.
 - DbUp em Deckard.Migrator, scripts NNNN_*.sql como embedded resources.
 - FluentValidation; falhas viram TypedResults.ValidationProblem.
-- Handler global de exceções em ProblemDetails; PostgresException 23505 -> 409 com mensagem
-  pt-BR por constraint; 23503 e 23514 -> 400; retries esgotados -> 503.
+- Handler global de exceções em ProblemDetails; SqlException 2601/2627 -> 409 com mensagem
+  pt-BR por constraint; 547 -> 400; retries esgotados -> 503.
 - Resiliência sem referência direta ao pacote Polly:
-  - PostgreSQL: Microsoft.Extensions.Resilience, com um pipeline registrado em DI: retry
-    exponencial + jitter (3 tentativas) apenas para NpgsqlException.IsTransient, e timeout.
+  - Banco: Microsoft.Extensions.Resilience, com um pipeline registrado em DI: retry
+    exponencial + jitter apenas para SqlException com número de erro transitório do Azure SQL
+    (inclui 40613, banco retomando da pausa), dimensionado para cobrir ~1 min, e timeout.
     Em escrita, o retry envolve a transação inteira.
   - Microsoft Graph: retry handler nativo do SDK (respeita Retry-After), configurado
     explicitamente, mais timeout total por chamada. Não empilhar um segundo retry.
@@ -339,8 +341,8 @@ Stack (dentro das restrições da constitution):
   conversão para America/Sao_Paulo só na exibição. Ações de escrita desabilitadas com
   tooltip para Viewer, nunca escondidas.
 - Testes: xUnit v3 sobre Microsoft.Testing.Platform, Shouldly, Bogus, NSubstitute,
-  Testcontainers.PostgreSql (uma instância por assembly), WebApplicationFactory com handler
-  de autenticação de teste, TRUNCATE ... RESTART IDENTITY CASCADE entre testes.
+  Testcontainers.MsSql (uma instância por assembly), WebApplicationFactory com handler
+  de autenticação de teste, DELETE de todas as tabelas em ordem de FK entre testes.
   Vitest + Testing Library no frontend.
 
 Decisões fixas de dados:
@@ -365,13 +367,14 @@ Repositório existente (scaffold) e correções a fazer nesta feature:
 - Fixar a API em :5080; strict e alias @/* no tsconfig; inicializar Tailwind e shadcn/ui.
 
 Infraestrutura:
-- Dev: docker compose com Postgres (:5433) e Adminer (:8081); Migrator e API no host.
+- Dev: docker compose com SQL Server (:14330); Migrator e API no host.
 - Produção: imagem Docker multi-estágio com API e SPA (wwwroot,
   MapFallbackToFile("index.html")); serviço migrator com restart "no" antes do app;
-  cloudflared com Cloudflare Tunnel, sem porta exposta. PostgreSQL nativo, fora de Docker,
-  com pg_hba restrito e usuário sem superusuário; containers alcançam o host via
-  host.docker.internal (host-gateway). .env com permissão 600; ${VAR:?required} no compose.
-- Backup: pg_dump -Fc diário, retenção de 30 dias, restauração testada antes da produção.
+  cloudflared com Cloudflare Tunnel, sem porta exposta. Azure SQL Database gratuito, com
+  firewall liberando só o IP público de saída do host e usuário contido sem papel de servidor.
+  .env com permissão 600; ${VAR:?required} no compose.
+- Backup: automático do Azure (restauração point-in-time de 7 dias), restauração testada
+  antes da produção.
 ```
 
 ### 002-licencas

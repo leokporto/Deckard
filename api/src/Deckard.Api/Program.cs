@@ -1,41 +1,75 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Deckard.Api.Auth;
+using Deckard.Api.Endpoints;
+using Deckard.Api.Errors;
+using Deckard.Core.Time;
+using Deckard.Infrastructure;
+using Deckard.Infrastructure.Data;
+using Deckard.Infrastructure.Options;
+using FluentValidation;
+using Microsoft.Extensions.Options;
+using Scalar.AspNetCore;
+using Serilog;
+using Serilog.Formatting.Compact;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddSerilog(logger => logger
+    .ReadFrom.Configuration(builder.Configuration)
+    .Enrich.FromLogContext()
+    .WriteTo.Console(new RenderedCompactJsonFormatter()));
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<BusinessCalendar>();
+builder.Services.AddInfrastructure();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("pt-BR");
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
+
+builder.Services.AddDeckardAuth(builder.Configuration);
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+app.UseExceptionHandler();
+app.UseSerilogRequestLogging();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();
 }
 
-app.UseHttpsRedirection();
+// HTTPS ends at the Cloudflare Tunnel; no UseHttpsRedirection. Static files are served before
+// authorization, so the SPA loads before login (constitution X).
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+app.UseAuthentication();
+app.UseAuthorization();
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+app.MapHealthEndpoints();
+app.MapMeEndpoints();
+app.MapPersonEndpoints();
+app.MapAssetEndpoints();
+app.MapSyncEndpoints();
+
+app.MapFallbackToFile("index.html").AllowAnonymous();
+
+var database = app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+await DatabaseStartup.WaitForDatabaseAsync(
+    database.ConnectionString,
+    message => app.Logger.LogWarning("{Message}", message),
+    app.Lifetime.ApplicationStopping);
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+public partial class Program;
