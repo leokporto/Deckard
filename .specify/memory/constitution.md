@@ -1,6 +1,39 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 2.0.1 → 3.0.0
+Bump rationale: MAJOR. O banco de produção deixa de ser o Azure SQL Database (serviço gerenciado) e passa
+a ser o SQL Server 2017 da VM da empresa, fora de Docker. Redefine de forma incompatível o princípio XI e
+a restrição de plataforma "Dados".
+
+Razão registrada (aprovada pelo responsável pelo projeto em 2026-10-29): a oferta gratuita do Azure SQL
+Database impõe pausa automática, cota mensal e firewall por IP, sem ganho para ~30 pessoas e 1–3
+usuários; a VM da empresa já tem SQL Server e rotina de backup.
+
+Princípios modificados:
+  XI. Deploy em containers: banco de produção "Azure SQL Database, serviço gerenciado" → "SQL Server da
+      VM da empresa", ainda fora de Docker; SQL Server em Docker continua só em dev e testes
+  IX e XII: sem mudança de texto (já falam em "banco de dados" e "SQL Server real").
+
+Seções modificadas:
+  - Restrições de Plataforma, linha "Dados": SQL Server 2017 na VM em produção; contêiner na mesma
+    versão principal em dev/teste.
+
+Seções adicionadas/removidas: nenhuma.
+
+Artefatos dependentes a revisar (não alterados por este comando):
+  - README.md, deckard-sdd.md, deploy/README.md, compose.prod.yaml: menções a Azure SQL Database.
+  - specs/001-pessoas-ativos/{plan,research,data-model,quickstart,tasks}.md: R7, R13, R14 e
+    referências a Azure SQL.
+  - compose.yaml e tests/.../SqlServerFixture.cs usam `mssql/server:2025-latest`: passam a violar a
+    linha "Dados" (mesma versão principal da produção, 2017). Recursos de T-SQL posteriores ao 2017
+    (ex.: GREATEST/LEAST, DATETRUNC, IS [NOT] DISTINCT FROM) não podem ser usados.
+  - Comentários de código que justificam decisões pela pausa do Azure SQL (HealthEndpoints,
+    DatabaseStartup, SqlConnectionFactory, SqlServerFixture/READ_COMMITTED_SNAPSHOT).
+  Esse trabalho pertence à spec de `sqlserver-vm-sdd.md`, não a este comando.
+
+Histórico anterior:
+
 Version change: 2.0.0 → 2.0.1
 Bump rationale: PATCH. Esclarecimento do princípio X: a exigência de autenticação vale para as rotas da
 API; os arquivos estáticos da SPA (incluindo o fallback para index.html) são públicos, porque a SPA
@@ -116,7 +149,7 @@ reescrever destrói exatamente essa resposta.
 
 - Backend e frontend são publicados exclusivamente como imagens Docker.
 - O SQL Server roda em Docker somente em desenvolvimento e testes (incluindo Testcontainers); em
-  produção, o banco é o Azure SQL Database, serviço gerenciado fora de Docker.
+  produção, o banco é o SQL Server da VM da empresa, fora de Docker.
 
 ### XII. Testes de integração contra banco real
 
@@ -135,7 +168,7 @@ Valem para todas as features. Os planos escolhem versões exatas e bibliotecas d
 | Camada     | Restrição                                                                                       |
 |------------|-------------------------------------------------------------------------------------------------|
 | Backend    | .NET na versão LTS vigente (hoje, .NET 10), ASP.NET Core Minimal APIs. Sem controllers, sem MediatR |
-| Dados      | SQL Server: Azure SQL Database em produção, SQL Server em contêiner em dev/teste; acesso com Dapper; migrations com DbUp em projeto console separado |
+| Dados      | SQL Server: 2017 na VM da empresa em produção, em contêiner na mesma versão principal em dev/teste; acesso com Dapper; migrations com DbUp em projeto console separado |
 | Frontend   | React com TypeScript em modo strict, build com Vite. Sem `any`                                  |
 | Identidade | Entra ID (OIDC) para autenticação; papéis Admin e Viewer                                        |
 | Entrega    | Imagens Docker (princípio XI)                                                                   |
@@ -159,4 +192,4 @@ Valem para todas as features. Os planos escolhem versões exatas e bibliotecas d
 - Todo plan DEVE verificar conformidade com esta constitution antes do design (Constitution Check)
   e justificar explicitamente qualquer exceção.
 
-**Version**: 2.0.1 | **Ratified**: 2026-10-28 | **Last Amended**: 2026-10-29
+**Version**: 3.0.0 | **Ratified**: 2026-10-28 | **Last Amended**: 2026-10-29
