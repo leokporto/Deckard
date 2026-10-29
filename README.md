@@ -2,7 +2,7 @@
 
 **Deckard** — Blade Runner (1982). Ele rastreia unidades por número de série, consulta a *incept date* e as aposenta.
 
-É a mesma lógica do ITAM: cada ativo tem uma tag e um serial únicos, entra no inventário numa data e, em algum momento, é aposentado (`retired`, `lost`, `disposed`). O nome ficou.
+É a mesma lógica do ITAM: cada ativo tem uma tag e um serial únicos, entra no inventário numa data e, em algum momento, é aposentado (`retired`, `lost`). O nome ficou.
 
 <div align="center">
   <img src="docs/imgs/deckardmovie.png" alt="Deckard em serviço" width="480" />
@@ -12,141 +12,148 @@
 
 ## O que é
 
-Sistema interno de **ITAM/SAM** (inventário de ativos de TI + gestão de licenças de software) da **Spin Engenharia de Automação**.
+Sistema interno de **gestão de ativos, licenças e acessos** da **Spin Engenharia de Automação**.
 
-Rede interna, ~30 pessoas, ~40 ativos, 1–3 usuários simultâneos ao mesmo tempo. Escala pequena e estável de propósito — nenhuma decisão de arquitetura aqui é justificada por performance. O projeto otimiza para **clareza, rastreabilidade e baixo custo de manutenção**, não para escalar.
+Responde a perguntas que hoje não têm um lugar único:
+
+- O que foi concedido a cada pessoa: máquinas, licenças e acessos?
+- Quem usou esta máquina antes do colaborador atual?
+- Quais licenças vêm de um pacote, e o que é afetado se ele não for renovado?
+- Quais seats estão sendo pagos sem dono?
+- Quando alguém sai, o que precisa ser recolhido, revogado ou reduzido no portal do fornecedor?
+
+O Deckard **lista, lembra e registra**. Ele não cria nem remove contas em sistemas externos e nunca escreve no Entra ID.
+
+Escala pequena de propósito: ~30 pessoas, ~40 ativos, 1–3 usuários simultâneos. O projeto otimiza para **simplicidade, rastreabilidade e baixo custo de manutenção**.
 
 ## Principais funcionalidades
 
-- **Inventário de ativos com histórico temporal completo.** Atribuir, devolver e transferir um ativo (notebook, servidor, switch, VM...) gera uma linha do tempo consultável — "quem estava com o ativo X em determinada data" tem resposta exata, sem lacuna nem duplicidade.
-- **Gestão de licenças de software.** Entitlements (lotes comprados), allocation individual e **em lote** (colar e-mails, selecionar pessoas ou filtrar por departamento), com fluxo de duas fases — preview antes de gravar, commit depois — e **undo** reversível. Disponibilidade é sempre calculada, nunca armazenada; sobrealocação não é bloqueada, é **sinalizada**.
-- **Sincronização somente leitura com o Entra ID.** Usuários e licenças Microsoft 365 são espelhados do tenant; o sistema nunca escreve licença de volta.
-- **Job noturno de notificações.** Oito regras rodando às 03:00 (vencimento de licença, sobrealocação, shelfware, offboarding pendente, garantia vencendo, ativo parado, falha de sync...), com deduplicação.
-- **Relatórios exportáveis** em CSV pt-BR (separador `;`, BOM UTF-8) e progresso em tempo real (SignalR) para sincronizações e lotes grandes — sempre como complemento, nunca como fonte de verdade da operação.
-- **Auditoria e controle de acesso.** Toda escrita em cadastro é rastreada (`audit_log`); acesso por role via Entra ID (`Admin` / `Viewer`).
+- **Ciclo de vida de ativos.** Entrega, devolução, transferência e mudanças de estado (reserva, reparo, desativado, perdido) numa linha do tempo única por ativo, incluindo quem usou cada máquina antes do colaborador atual.
+- **Licenças com o modelo real de cada uma.** Por pessoa, por dispositivo, por core ou compartilhada; com origem (OEM, volume, assinatura, benefício de parceiro, Visual Studio subscription), modelo de cobrança e próxima cobrança.
+- **Pacotes de licenças.** Um pacote contém licenças filhas que herdam a validade dele; a tela do pacote mostra a árvore com uso e seats livres.
+- **Titularidade e restrições.** Licenças que dependem de um titular (caso Visual Studio) e licenças restritas a desenvolvimento e teste.
+- **Acessos a sistemas** que não são licença (ERP, VPN, sistemas internos).
+- **Desligamento com checklist.** As tarefas são geradas a partir de tudo o que foi concedido à pessoa; o desligamento só é concluído quando cada tarefa foi marcada como executada ou justificada como "não se aplica".
+- **Sincronização somente leitura com o Entra ID**, para colaboradores e licenças Microsoft 365.
+- **Notificações de risco** geradas por uma rotina diária às 03:00: renovações próximas, seats pagos sem dono, sobrealocação, titular inativo, licença de teste em produção, conta desabilitada sem desligamento e falha de sincronização.
 
 ## Conceitos de domínio
 
 | Termo | Significado |
 |---|---|
-| **Asset** | Item físico ou virtual rastreável: notebook, servidor, switch, VM |
-| **Person** | Colaborador. Espelhado do Entra ID quando possível |
-| **Assignment** | Vínculo temporal entre um asset e uma person |
-| **SoftwareProduct** | Um produto licenciável: "Microsoft 365 E3", "Claude Team", "AutoCAD" |
-| **LicenseEntitlement** | Um lote comprado de um produto: quantidade, vigência, custo, contrato |
-| **LicenseAllocation** | Vínculo temporal entre uma entitlement e uma person **ou** um asset |
-| **BatchOperation** | Uma atribuição/revogação em lote, tratada como unidade reversível |
-| **Shelfware** | Licença paga e alocada, mas sem uso comprovado |
-| **As-of query** | Consulta que responde "como estava em determinada data" |
+| **Pessoa** | Colaborador ou terceirizado; espelhada do Entra ID quando possível |
+| **Ativo** | Item físico ou virtual rastreável: notebook, servidor, switch, VM |
+| **Atribuição** | Período em que um ativo esteve com uma pessoa |
+| **Entitlement** | Licença ou pacote que a empresa possui |
+| **Pacote** | Entitlement que contém outras licenças, as quais dependem dele |
+| **Concessão** | Período em que uma licença esteve com uma pessoa ou um ativo |
+| **Titular** | Pessoa da qual uma licença depende (ex.: assinante do Visual Studio) |
+| **Acesso** | Conta de uma pessoa num sistema sem licença controlada |
+| **Desligamento** | Processo de saída de uma pessoa, com checklist de tarefas |
 
-Detalhamento completo, invariantes e regras de negócio em [`docs/spec/01-domain.md`](docs/spec/01-domain.md).
+Detalhamento em [`docs/deckard-sdd.md`](docs/deckard-sdd.md).
 
-## Arquitetura e stack
-
-### Backend — `api/`
-
-.NET 10 com Minimal APIs. Sem Controllers, sem MediatR, sem ORM.
+## Stack
 
 | Camada | Tecnologia |
 |---|---|
-| Runtime | .NET 10, Minimal APIs |
-| Acesso a dados | Dapper — **sem EF**, schema SQL é a fonte da verdade |
-| Banco | PostgreSQL 17 (exclusion constraints garantem o histórico temporal no banco, não na aplicação) |
-| Migrations | DbUp, scripts `.sql` incrementais e imutáveis |
-| Validação | FluentValidation |
-| Logs | Serilog (JSON no console) |
-| API docs | OpenAPI nativo + Scalar (dev) |
-| Tempo real | SignalR (`/hubs/jobs`) — só progresso, nunca fonte de verdade |
-| Integração Entra | Microsoft.Graph + Azure.Identity (somente leitura) |
-| E-mail | MailKit (degrada para `NullNotificationSender` sem SMTP) |
-| CSV | CsvHelper |
-| Testes | xUnit v3 sobre Microsoft.Testing.Platform, Shouldly, Bogus, NSubstitute, Testcontainers (Postgres real nos testes de integração) |
-
-### Frontend — `web/src/`
-
-React 19 + TypeScript, desktop-first, alto volume de tabela e formulário.
-
-| Camada | Tecnologia |
-|---|---|
-| Build | Vite |
-| Roteamento | React Router v7 |
-| Estado de servidor | TanStack Query — se o dado vem da API, mora aqui, nunca em `useState` |
-| Tabelas | TanStack Table (headless) |
-| Formulários | react-hook-form + zod |
-| Estilo | Tailwind CSS v4 |
-| Componentes | shadcn/ui |
-| Ícones | lucide-react |
-| Autenticação | @azure/msal-browser + @azure/msal-react |
-| Tempo real | @microsoft/signalr |
-| Datas | date-fns (locale pt-BR) |
-| Testes | Vitest + Testing Library + MSW |
-
-### Autenticação e infraestrutura
-
-- **Entra ID (OIDC)**, roles `Admin` e `Viewer`. Todo `GET` exige `Reader` (Admin ou Viewer); toda escrita exige `Admin`.
-- **Produção:** uma única imagem Docker (API + SPA), VM Ubuntu, Postgres em container, exposta via **Cloudflare Tunnel** — sem nginx, sem porta pública.
-- **Desenvolvimento:** só o Postgres roda em container; API roda no host com `dotnet watch`, frontend com `npm run dev` e proxy do Vite para `/api` e `/hubs`.
-
-## Decisões de arquitetura
-
-Fechadas antes do início do desenvolvimento, normativas — ver [`docs/spec/00-decisions.md`](docs/spec/00-decisions.md) para o raciocínio completo:
-
-- **D1** — PostgreSQL 17 em todos os ambientes (dev, prod, testes de integração via Testcontainers). Recursos específicos do Postgres (`EXCLUDE USING gist`, `jsonb`, triggers) são aceitos conscientemente.
-- **D2** — Dapper + DbUp. Sem ORM, sem migration gerada por código. `docs/spec/02-schema.sql` é o retrato autoritativo do schema.
-- **D3** — Temporalidade: `assignment` e `license_allocation` são append-only, intervalo semiaberto `[from, to)`. Transferência fecha o vínculo atual e abre o novo na mesma transação, com o mesmo instante nos dois lados.
-- **D4** — Entra ID como única fonte de autenticação; Graph é somente leitura em todo o sistema.
-- **D5** — Publicação como imagem única via Cloudflare Tunnel, sem exposição pública direta.
-- **D6** — SignalR e job noturno (`BackgroundService` + `PeriodicTimer`, sem Quartz/Hangfire) exclusivamente para progresso e notificações, nunca como fonte de verdade.
-- **D7** — Convenções transversais: `row_version` + `If-Match` para concorrência, `ProblemDetails` (RFC 9457) em todo erro, sem `DELETE` de cadastro (só `status`/`is_active`), `attributes jsonb` para campos variáveis.
-- **D8** — Fora do escopo do MVP: anexos, workflow de aprovação, integração com helpdesk, escrita de licença no M365, cálculo de licenciamento por core/CPU virtualizado, multi-tenant, app mobile.
+| Backend | .NET 10, Minimal APIs |
+| Dados | Azure SQL Database (oferta gratuita), Dapper, DbUp (scripts SQL incrementais e imutáveis) |
+| Integração | Microsoft.Graph + Azure.Identity, somente leitura |
+| Agendamento | `BackgroundService` + `PeriodicTimer` |
+| Frontend | React 19, TypeScript, Vite, TanStack Query, TanStack Table, react-hook-form + zod, Tailwind CSS v4, shadcn/ui |
+| Autenticação | Entra ID (OIDC), papéis `Admin` e `Viewer`, MSAL no front |
+| Testes | xUnit v3, Shouldly, Testcontainers (SQL Server real), Vitest |
+| Infra | Backend e frontend em imagem Docker única; Azure SQL Database em produção (SQL Server em Docker só em dev e testes); Cloudflare Tunnel |
 
 ## Estrutura de pastas
 
 ```
 api/
+  Deckard.slnx
   src/
-    Deckard.Api/              Program.cs, Endpoints/, Contracts/, Validation/, Auth/, Hubs/
-    Deckard.Core/             domínio puro — enums, regras, resultados, sem I/O
-    Deckard.Infrastructure/   Data/ (Dapper), Graph/, Jobs/, Notifications/
-    Deckard.Migrator/         console DbUp + Scripts/*.sql (embedded resources)
+    Deckard.Api/              endpoints, contratos, validação, auth
+    Deckard.Core/             domínio puro, sem I/O
+    Deckard.Infrastructure/   Dapper, Graph, worker, notificações
+    Deckard.Migrator/         console DbUp + Scripts/*.sql
   tests/
     Deckard.UnitTests/
     Deckard.IntegrationTests/
-web/
-  src/                        raiz npm — código-fonte fica em web/src/src/
-    src/
-      routes/  components/  api/  auth/  hooks/  lib/
+web/src/                      raiz npm do frontend (código em web/src/src/)
 docs/
-  spec/                       especificação normativa (ver mapa abaixo)
+  deckard-sdd.md              visão geral, constitution, specify e plan
+  imgs/
+specs/                        artefatos do Spec Kit (spec, plan, tasks)
+.specify/                     constitution e templates do Spec Kit
 ```
 
 ## Como rodar em desenvolvimento
 
+Pré-requisitos: .NET SDK 10, Node 22 e Docker Desktop.
+
+### Registro do aplicativo no Entra ID
+
+Um registro para a API e a SPA:
+
+- app roles `Admin` e `Viewer`, atribuídos a usuários ou grupos;
+- escopo exposto `access_as_user`;
+- plataforma SPA com redirect `http://localhost:5173` (e a URL de produção);
+- segredo de cliente e permissões de **aplicação** `User.Read.All` e `Organization.Read.All`, com
+  consentimento de administrador.
+
+### Segredos de desenvolvimento
+
+O SQL Server de dev roda em contêiner; a senha `sa` está no `compose.yaml` (contêiner local
+descartável).
+
 ```bash
-docker compose up -d db adminer          # Postgres em :5433, Adminer em :8081
-
-dotnet run   --project api/src/Deckard.Migrator     # aplica as migrations
-dotnet watch --project api/src/Deckard.Api          # API em :5080, hot reload
-
-cd web/src && npm run dev                             # frontend em :5173, proxy /api e /hubs
+CS="Server=localhost,14330;Database=deckard;User ID=sa;Password=<senha do compose.yaml>;Encrypt=True;TrustServerCertificate=True"
+dotnet user-secrets --project api/src/Deckard.Api      set "Deckard:Database:ConnectionString" "$CS"
+dotnet user-secrets --project api/src/Deckard.Migrator set "Deckard:Database:ConnectionString" "$CS"
+dotnet user-secrets --project api/src/Deckard.Api set "Deckard:Entra:TenantId"     "<tenant-id>"
+dotnet user-secrets --project api/src/Deckard.Api set "Deckard:Entra:ClientId"     "<client-id>"
+dotnet user-secrets --project api/src/Deckard.Api set "Deckard:Entra:ClientSecret" "<segredo>"
+dotnet user-secrets --project api/src/Deckard.Api set "Deckard:Entra:Audience"     "api://<client-id>"
 ```
 
-Comandos completos de build, teste e lint estão em [`CLAUDE.md`](CLAUDE.md).
+Frontend, em `web/src/.env.local`: `VITE_ENTRA_TENANT_ID`, `VITE_ENTRA_CLIENT_ID` e
+`VITE_API_SCOPE=api://<client-id>/access_as_user`.
+
+### Subir
+
+```bash
+docker compose up -d db                              # SQL Server em :14330
+
+dotnet run   --project api/src/Deckard.Migrator      # cria o banco (dev) e aplica as migrations
+dotnet watch --project api/src/Deckard.Api           # API em :5080
+
+cd web/src && npm run dev                            # frontend em :5173, proxy /api
+```
+
+Para consultar o banco, use a extensão MSSQL do VS Code ou o SSMS.
+
+Testes (o `global.json` da raiz liga o Microsoft.Testing.Platform):
+
+```bash
+dotnet test api/Deckard.slnx                         # integração usa Testcontainers (exige Docker)
+```
+
+Comandos de build, teste e lint em [`CLAUDE.md`](CLAUDE.md). Roteiro de validação em
+[`specs/001-pessoas-ativos/quickstart.md`](specs/001-pessoas-ativos/quickstart.md). Produção (Azure SQL,
+firewall, alerta de cota, restauração) em [`deploy/README.md`](deploy/README.md).
 
 ## Estado atual
 
-O repositório está no **scaffold**: solution, projetos, pacotes, `Directory.Build.props`, Docker/compose e shadcn/ui já configurados — mas **nenhuma regra de negócio existe ainda**. O trabalho segue em fatias verticais, uma por vez, descritas em [`docs/spec/BACKLOG.md`](docs/spec/BACKLOG.md), começando pela Fatia 0 (esqueleto ponta a ponta).
+Feature `001-pessoas-ativos` implementada: acesso por papéis, pessoas (Entra ID e terceirizados),
+ativos com histórico append-only, linha do tempo, detentores anteriores e sincronização manual com o
+Entra ID. O desenvolvimento segue **Spec-Driven Development** com o Spec Kit, a partir de
+[`docs/deckard-sdd.md`](docs/deckard-sdd.md).
 
-## Mapa da documentação
+## Documentação
 
 | Arquivo | Conteúdo |
 |---|---|
-| [`CLAUDE.md`](CLAUDE.md) | Stack, convenções, comandos e regras invioláveis para quem for tocar o código |
-| [`docs/spec/00-decisions.md`](docs/spec/00-decisions.md) | D1–D8: decisões de arquitetura normativas |
-| [`docs/spec/01-domain.md`](docs/spec/01-domain.md) | Linguagem ubíqua, entidades, invariantes, regras do job noturno |
-| [`docs/spec/02-schema.sql`](docs/spec/02-schema.sql) | Retrato autoritativo do schema PostgreSQL |
-| [`docs/spec/03-api.md`](docs/spec/03-api.md) | Endpoints, ProblemDetails, regras de Dapper, cenários de teste obrigatórios |
-| [`docs/spec/04-frontend.md`](docs/spec/04-frontend.md) | Estrutura React, telas, formatação pt-BR |
-| [`docs/spec/05-infra.md`](docs/spec/05-infra.md) | Docker, compose, Entra ID, backup, publicação |
-| [`docs/spec/BACKLOG.md`](docs/spec/BACKLOG.md) | Fatias 0–10, roteiro de execução |
-| [`docs/spec/SETUP.md`](docs/spec/SETUP.md) | Scaffold inicial do repositório |
+| [`docs/deckard-sdd.md`](docs/deckard-sdd.md) | Visão geral, constitution e entradas de specify e plan por feature |
+| `.specify/memory/constitution.md` | Princípios do projeto |
+| `specs/NNN-*/` | Spec, plan e tasks de cada feature (001 a 004) |
+| [`CLAUDE.md`](CLAUDE.md) | Orientação para o Claude Code |
