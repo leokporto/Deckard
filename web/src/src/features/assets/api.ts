@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch, jsonBody } from '@/lib/api'
 import type { AssetStatus, AssetType, AssignmentEndReason, ServerEnvironment } from '@/lib/format'
 import { personKeys } from '@/features/people/api'
+import { licenseKeys } from '@/features/licenses/api'
 
 export interface CurrentHolder {
   personId: number
@@ -95,11 +96,13 @@ export function useAsset(id: number) {
 
 function useInvalidateAssets() {
   const queryClient = useQueryClient()
-  // Movements change holders, so people (open asset counts, current assets) are refreshed too.
+  // Movements change holders, so people (open asset counts, current assets) are refreshed too; retiring or
+  // losing an asset ends its license grants (feature 003), so licenses are refreshed as well.
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: assetKeys.all }),
       queryClient.invalidateQueries({ queryKey: personKeys.all }),
+      queryClient.invalidateQueries({ queryKey: licenseKeys.all }),
     ])
 }
 

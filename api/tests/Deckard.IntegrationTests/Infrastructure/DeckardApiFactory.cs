@@ -1,3 +1,4 @@
+using Deckard.Core.Sync;
 using Deckard.Infrastructure.Graph;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -14,7 +15,15 @@ public sealed class DeckardApiFactory(string connectionString) : WebApplicationF
     public FixedTimeProvider Time { get; } = new(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
 
     /// <summary>Configure per test, e.g. <c>Api.Directory.ListMemberUsersAsync(token).ReturnsForAnyArgs(users)</c>.</summary>
-    public IEntraDirectoryReader Directory { get; } = Substitute.For<IEntraDirectoryReader>();
+    public IEntraDirectoryReader Directory { get; } = CreateDirectory();
+
+    // No Microsoft 365 plans unless a test configures them (feature 003).
+    private static IEntraDirectoryReader CreateDirectory()
+    {
+        var directory = Substitute.For<IEntraDirectoryReader>();
+        directory.ListSubscribedSkusAsync(CancellationToken.None).ReturnsForAnyArgs(Array.Empty<EntraSku>());
+        return directory;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

@@ -4,3 +4,78 @@ GET {{Deckard.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+# Feature 003: licenses. Every route needs "Authorization: Bearer <token>" (Admin for writes).
+@token = <access token>
+
+GET {{Deckard.Api_HostAddress}}/api/licenses
+Authorization: Bearer {{token}}
+
+###
+
+GET {{Deckard.Api_HostAddress}}/api/licenses/1
+Authorization: Bearer {{token}}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/licenses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "kind": "license",
+  "name": "Advanced Installer",
+  "vendor": "Caphyon",
+  "metric": "per_person",
+  "quantity": 2,
+  "origin": "retail",
+  "billing": "fixed_cost",
+  "devTestOnly": false
+}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/licenses/1/grants
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "personId": 1
+}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/license-grants/1/end
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "note": "Saiu do projeto"
+}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/license-grants/1/correction
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "note": "Concedida à pessoa errada"
+}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/licenses/1/deactivate
+Authorization: Bearer {{token}}
+
+###
+
+GET {{Deckard.Api_HostAddress}}/api/persons/1/licenses
+Authorization: Bearer {{token}}
+
+###
+
+GET {{Deckard.Api_HostAddress}}/api/assets/1/licenses
+Authorization: Bearer {{token}}
+
+###

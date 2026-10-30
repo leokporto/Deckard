@@ -10,7 +10,8 @@ using Microsoft.Kiota.Http.HttpClientLibrary.Middleware.Options;
 namespace Deckard.Infrastructure.Graph;
 
 /// <summary>
-/// Reads member accounts through Microsoft Graph with application permission User.Read.All (research R5, R6).
+/// Reads member accounts through Microsoft Graph with application permission User.Read.All (research R5, R6), and
+/// the subscribed Microsoft 365 plans with Organization.Read.All (feature 003, research R8). GET only.
 /// Resilience is the SDK retry handler (honours Retry-After) plus a 60 s total timeout; no second retry layer.
 /// </summary>
 public sealed class GraphEntraDirectoryReader : IEntraDirectoryReader, IDisposable
@@ -60,11 +61,22 @@ public sealed class GraphEntraDirectoryReader : IEntraDirectoryReader, IDisposab
                 user.JobTitle,
                 user.Department,
                 user.AccountEnabled ?? false,
-                HasLicense: user.AssignedLicenses is { Count: > 0 }));
+                HasLicense: user.AssignedLicenses is { Count: > 0 },
+                AssignedSkuIds: (user.AssignedLicenses ?? []).Where(l => l.SkuId is not null).Select(l => l.SkuId!.Value).ToList()));
             return true;
         });
         await iterator.IterateAsync(cancellationToken);
         return users;
+    }
+
+    public async Task<IReadOnlyList<EntraSku>> ListSubscribedSkusAsync(CancellationToken cancellationToken)
+    {
+        var response = await client.SubscribedSkus.GetAsync(cancellationToken: cancellationToken);
+
+        return (response?.Value ?? [])
+            .Where(sku => sku.SkuId is not null && sku.SkuPartNumber is not null)
+            .Select(sku => new EntraSku(sku.SkuId!.Value, sku.SkuPartNumber!, sku.PrepaidUnits?.Enabled ?? 0))
+            .ToList();
     }
 
     public void Dispose()

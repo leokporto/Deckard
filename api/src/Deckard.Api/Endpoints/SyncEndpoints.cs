@@ -45,5 +45,6 @@ public static class SyncEndpoints
     }
 
     private static SyncRunResponse ToResponse(SyncRunRow r) =>
-        new(r.Id, r.StartedAt, r.FinishedAt, r.TriggeredBy, r.Status, r.CreatedCount, r.UpdatedCount, r.DisabledCount, r.ErrorMessage);
+        new(r.Id, r.StartedAt, r.FinishedAt, r.TriggeredBy, r.Status, r.CreatedCount, r.UpdatedCount, r.DisabledCount,
+            r.LicensesCreated, r.LicensesUpdated, r.LicensesDeactivated, r.GrantsOpened, r.GrantsClosed, r.ErrorMessage);
 }

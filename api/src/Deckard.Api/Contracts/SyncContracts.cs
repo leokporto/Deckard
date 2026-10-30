@@ -11,6 +11,11 @@ public sealed record SyncRunResponse(
     int CreatedCount,
     int UpdatedCount,
     int DisabledCount,
+    int LicensesCreated,
+    int LicensesUpdated,
+    int LicensesDeactivated,
+    int GrantsOpened,
+    int GrantsClosed,
     string? ErrorMessage);
 
 public sealed record LastSyncResponse(SyncRunResponse? Run);

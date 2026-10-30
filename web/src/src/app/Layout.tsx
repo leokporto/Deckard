@@ -30,6 +30,9 @@ export function Layout() {
             <NavLink to="/pessoas" className={navClass}>
               Pessoas
             </NavLink>
+            <NavLink to="/licencas" className={navClass}>
+              Licenças
+            </NavLink>
           </nav>
           <span className="text-muted-foreground ml-auto text-sm">{me.data.name}</span>
         </div>

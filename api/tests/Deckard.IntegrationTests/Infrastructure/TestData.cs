@@ -60,6 +60,104 @@ public sealed class TestData(string connectionString)
             new { AssetId = assetId, PersonId = personId, Start = start.ToDateTime(TimeOnly.MinValue), Now });
     }
 
+    public async Task<long> ServerAsync(
+        string tag, string type = "physical_server", int? cpuCores = null, long? hostAssetId = null, string environment = "production")
+    {
+        await using var connection = new SqlConnection(connectionString);
+        return await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO asset (asset_tag, type, status, environment, cpu_cores, host_asset_id, created_at, updated_at)
+            OUTPUT INSERTED.id
+            VALUES (@Tag, @Type, N'in_use', @Environment, @CpuCores, @HostAssetId, @Now, @Now)
+            """,
+            new { Tag = tag, Type = type, Environment = environment, CpuCores = cpuCores, HostAssetId = hostAssetId, Now });
+    }
+
+    public async Task<long> LicenseAsync(
+        string name,
+        string metric = "per_person",
+        int? quantity = 1,
+        string? origin = null,
+        string? billing = null,
+        long? parentId = null,
+        DateOnly? endDate = null,
+        bool isActive = true,
+        bool devTestOnly = false,
+        long? holderPersonId = null,
+        DateOnly? nextBillingDate = null)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        return await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO license (kind, parent_id, name, metric, quantity, origin, billing, end_date, next_billing_date,
+                                 holder_person_id, dev_test_only, is_active, source, created_at, updated_at)
+            OUTPUT INSERTED.id
+            VALUES (N'license', @ParentId, @Name, @Metric, @Quantity, @Origin, @Billing, @EndDate, @NextBillingDate,
+                    @HolderPersonId, @DevTestOnly, @IsActive, N'manual', @Now, @Now)
+            """,
+            new
+            {
+                ParentId = parentId,
+                Name = name,
+                Metric = metric,
+                Quantity = quantity,
+                Origin = origin,
+                Billing = billing,
+                EndDate = endDate?.ToDateTime(TimeOnly.MinValue),
+                NextBillingDate = nextBillingDate?.ToDateTime(TimeOnly.MinValue),
+                HolderPersonId = holderPersonId,
+                DevTestOnly = devTestOnly,
+                IsActive = isActive,
+                Now,
+            });
+    }
+
+    public async Task<long> PackageAsync(string name, DateOnly? endDate = null)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        return await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO license (kind, name, end_date, source, created_at, updated_at)
+            OUTPUT INSERTED.id
+            VALUES (N'package', @Name, @EndDate, N'manual', @Now, @Now)
+            """,
+            new { Name = name, EndDate = endDate?.ToDateTime(TimeOnly.MinValue), Now });
+    }
+
+    public async Task<long> EntraLicenseAsync(string skuPartNumber, Guid skuId, int quantity, string name)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        return await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO license (kind, name, vendor, metric, quantity, origin, billing, source, sku_part_number, sku_id, created_at, updated_at)
+            OUTPUT INSERTED.id
+            VALUES (N'license', @Name, N'Microsoft', N'per_person', @Quantity, N'subscription', N'per_seat', N'entra', @SkuPartNumber, @SkuId, @Now, @Now)
+            """,
+            new { Name = name, Quantity = quantity, SkuPartNumber = skuPartNumber, SkuId = skuId, Now });
+    }
+
+    public async Task<long> GrantAsync(
+        long licenseId, long? personId = null, long? assetId = null, int? units = null, DateOnly? start = null, string source = "manual")
+    {
+        await using var connection = new SqlConnection(connectionString);
+        return await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO license_grant (license_id, person_id, asset_id, units, source, start_date, created_by, created_at)
+            OUTPUT INSERTED.id
+            VALUES (@LicenseId, @PersonId, @AssetId, @Units, @Source, @Start, N'seed@spin', @Now)
+            """,
+            new
+            {
+                LicenseId = licenseId,
+                PersonId = personId,
+                AssetId = assetId,
+                Units = units,
+                Source = source,
+                Start = (start ?? new DateOnly(2026, 1, 15)).ToDateTime(TimeOnly.MinValue),
+                Now,
+            });
+    }
+
     public async Task<T> ScalarAsync<T>(string sql, object? parameters = null)
     {
         await using var connection = new SqlConnection(connectionString);

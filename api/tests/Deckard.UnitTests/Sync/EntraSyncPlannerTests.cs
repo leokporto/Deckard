@@ -9,7 +9,7 @@ public class EntraSyncPlannerTests
     private static readonly Guid AnaId = Guid.NewGuid();
 
     private static EntraUser Ana(bool licensed = true, bool enabled = true, string jobTitle = "Analista") =>
-        new(AnaId, "Ana", "ana@spin.com", "ana@spin.onmicrosoft.com", jobTitle, "TI", enabled, licensed);
+        new(AnaId, "Ana", "ana@spin.com", "ana@spin.onmicrosoft.com", jobTitle, "TI", enabled, licensed, []);
 
     private static SyncPerson AnaPerson(bool enabled = true) =>
         new(1, PersonSource.Entra, AnaId, "Ana", "ana@spin.com", "Analista", "TI", enabled);
@@ -104,7 +104,7 @@ public class EntraSyncPlannerTests
     public void Counts_cover_created_updated_and_disabled()
     {
         var bruno = new SyncPerson(2, PersonSource.Entra, Guid.NewGuid(), "Bruno", "bruno@spin.com", null, null, true);
-        var carla = new EntraUser(Guid.NewGuid(), "Carla", "carla@spin.com", "carla@spin.com", null, null, true, true);
+        var carla = new EntraUser(Guid.NewGuid(), "Carla", "carla@spin.com", "carla@spin.com", null, null, true, true, []);
 
         var plan = EntraSyncPlanner.Plan([AnaPerson(), bruno], [Ana(jobTitle: "Gerente"), carla]);
 

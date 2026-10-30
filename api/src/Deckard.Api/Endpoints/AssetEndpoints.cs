@@ -19,6 +19,7 @@ public static class AssetEndpoints
         reader.MapGet("/", ListAsync);
         reader.MapGet("/{id:long}", GetAsync);
         reader.MapGet("/{id:long}/timeline", GetTimelineAsync);
+        reader.MapGet("/{id:long}/licenses", GetLicensesAsync);
 
         var admin = app.MapGroup("/api/assets").RequireAuthorization(Policies.Admin);
         admin.MapPost("/", CreateAsync).WithValidation<CreateAssetRequest>();
@@ -43,6 +44,14 @@ public static class AssetEndpoints
     {
         var asset = await store.GetAsync(id, ct);
         return asset is null ? NotFound() : TypedResults.Ok(ToDetail(asset));
+    }
+
+    /// <summary>Licenses granted to the asset and, for a hosted VM, the host's per-core ones (feature 003, FR-037).</summary>
+    private static async Task<Results<Ok<AssetLicenses>, NotFound<ProblemDetails>>> GetLicensesAsync(
+        long id, LicenseStore store, CancellationToken ct)
+    {
+        var licenses = await store.GetForAssetAsync(id, ct);
+        return licenses is null ? NotFound() : TypedResults.Ok(LicenseMapping.ToAssetLicenses(licenses));
     }
 
     private static async Task<Results<Ok<AssetTimelineResponse>, NotFound<ProblemDetails>>> GetTimelineAsync(

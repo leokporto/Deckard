@@ -9,6 +9,7 @@ import { formatDateTime, personSourceLabels } from '@/lib/format'
 import { showApiError } from '@/lib/forms'
 import { personSituation, usePerson, useSetPersonActive } from './api'
 import { PersonAssetsSection } from './PersonAssetsSection'
+import { PersonLicensesSection } from './PersonLicensesSection'
 import { PersonFormDialog } from './PersonForm'
 
 export function PersonDetailPage() {
@@ -75,6 +76,8 @@ export function PersonDetailPage() {
       </Card>
 
       <PersonAssetsSection personId={p.id} />
+
+      <PersonLicensesSection personId={p.id} />
 
       <PersonFormDialog open={editing} onOpenChange={setEditing} person={p} />
     </div>

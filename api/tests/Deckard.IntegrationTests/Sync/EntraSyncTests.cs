@@ -15,10 +15,10 @@ public sealed class EntraSyncTests(SqlServerFixture database) : IntegrationTest(
     private static readonly Guid BrunoId = Guid.NewGuid();
 
     private static EntraUser Ana(bool enabled = true) =>
-        new(AnaId, "Ana", "ana@spin.com", "ana@spin.com", "Analista", "TI", enabled, HasLicense: true);
+        new(AnaId, "Ana", "ana@spin.com", "ana@spin.com", "Analista", "TI", enabled, HasLicense: true, []);
 
     private static EntraUser Bruno() =>
-        new(BrunoId, "Bruno", "bruno@spin.com", "bruno@spin.com", null, null, true, HasLicense: true);
+        new(BrunoId, "Bruno", "bruno@spin.com", "bruno@spin.com", null, null, true, HasLicense: true, []);
 
     private void DirectoryReturns(params EntraUser[] users) =>
         Api.Directory.ListMemberUsersAsync(TestContext.Current.CancellationToken).ReturnsForAnyArgs(users);

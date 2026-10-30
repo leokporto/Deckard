@@ -5,6 +5,8 @@ import { AssetDetailPage } from '@/features/assets/AssetDetailPage'
 import { AssetListPage } from '@/features/assets/AssetListPage'
 import { PeopleListPage } from '@/features/people/PeopleListPage'
 import { PersonDetailPage } from '@/features/people/PersonDetailPage'
+import { LicenseDetailPage } from '@/features/licenses/LicenseDetailPage'
+import { LicenseListPage } from '@/features/licenses/LicenseListPage'
 
 export const router = createBrowserRouter([
   { path: '/sem-acesso', element: <NoAccessRoute /> },
@@ -16,6 +18,8 @@ export const router = createBrowserRouter([
       { path: 'ativos/:id', element: <AssetDetailPage /> },
       { path: 'pessoas', element: <PeopleListPage /> },
       { path: 'pessoas/:id', element: <PersonDetailPage /> },
+      { path: 'licencas', element: <LicenseListPage /> },
+      { path: 'licencas/:id', element: <LicenseDetailPage /> },
     ],
   },
 ])

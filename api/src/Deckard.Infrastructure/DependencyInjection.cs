@@ -26,6 +26,8 @@ public static class DependencyInjection
         services.AddSingleton<PersonStore>();
         services.AddSingleton<AssetStore>();
         services.AddSingleton<AssetMovements>();
+        services.AddSingleton<LicenseStore>();
+        services.AddSingleton<LicenseGrants>();
         services.AddSingleton<SyncRunStore>();
         services.AddSingleton<IEntraDirectoryReader, GraphEntraDirectoryReader>();
         services.AddSingleton<EntraSyncService>();

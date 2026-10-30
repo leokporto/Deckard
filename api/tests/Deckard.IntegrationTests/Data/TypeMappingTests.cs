@@ -1,5 +1,6 @@
 using Dapper;
 using Deckard.Core.Assets;
+using Deckard.Core.Licenses;
 using Deckard.Core.People;
 using Deckard.Core.Sync;
 using Deckard.Infrastructure.Data;
@@ -116,6 +117,85 @@ public sealed class TypeMappingTests(SqlServerFixture database) : IntegrationTes
             .Select(EnumText.Parse<AssignmentEndReason>)
             .ToList();
         reasons.ShouldBe(Enum.GetValues<AssignmentEndReason>());
+    }
+
+    [Fact]
+    public async Task Every_license_enum_value_round_trips_and_is_accepted_by_the_schema()
+    {
+        await using var connection = Open();
+
+        await RoundTrip<LicenseKind>(connection);
+        await RoundTrip<LicenseMetric>(connection);
+        await RoundTrip<LicenseOrigin>(connection);
+        await RoundTrip<LicenseBilling>(connection);
+        await RoundTrip<CostPeriod>(connection);
+        await RoundTrip<LicenseSource>(connection);
+        await RoundTrip<GrantEndReason>(connection);
+
+        EnumText.Of(LicenseOrigin.PartnerBenefit).ShouldBe("partner_benefit");
+        EnumText.Of(LicenseBilling.IncludedInPackage).ShouldBe("included_in_package");
+        EnumText.Of(GrantEndReason.LicenseDeactivated).ShouldBe("license_deactivated");
+
+        var packageId = await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO license (kind, name, source, created_at, updated_at)
+            OUTPUT INSERTED.id
+            VALUES (@Kind, N'Pacote', @Source, @Now, @Now)
+            """,
+            new { Kind = EnumText.Of(LicenseKind.Package), Source = EnumText.Of(LicenseSource.Manual), Now });
+
+        var index = 0;
+        foreach (var metric in Enum.GetValues<LicenseMetric>())
+        {
+            foreach (var origin in Enum.GetValues<LicenseOrigin>().Where(o => o != LicenseOrigin.Oem || metric is LicenseMetric.PerDevice or LicenseMetric.PerCore))
+            {
+                foreach (var billing in Enum.GetValues<LicenseBilling>())
+                {
+                    var period = Enum.GetValues<CostPeriod>()[index % 3];
+                    await connection.ExecuteAsync(
+                        """
+                        INSERT INTO license (kind, parent_id, name, metric, quantity, origin, billing, cost, cost_period, source, created_at, updated_at)
+                        VALUES (@Kind, @ParentId, @Name, @Metric, 1, @Origin, @Billing, 12.34, @Period, @Source, @Now, @Now)
+                        """,
+                        new
+                        {
+                            Kind = EnumText.Of(LicenseKind.License),
+                            ParentId = packageId,
+                            Name = $"L-{index++}",
+                            Metric = EnumText.Of(metric),
+                            Origin = EnumText.Of(origin),
+                            Billing = EnumText.Of(billing),
+                            Period = EnumText.Of(period),
+                            Source = EnumText.Of(LicenseSource.Manual),
+                            Now,
+                        });
+                }
+            }
+        }
+
+        (await connection.QuerySingleAsync<decimal>("SELECT TOP 1 cost FROM license WHERE cost IS NOT NULL")).ShouldBe(12.34m);
+        (await connection.QuerySingleAsync<int>("SELECT COUNT(DISTINCT cost_period) FROM license")).ShouldBe(3);
+
+        var personId = await connection.QuerySingleAsync<long>(
+            "INSERT INTO person (source, display_name, created_at, updated_at) OUTPUT INSERTED.id VALUES ('manual', N'A', @Now, @Now)",
+            new { Now });
+        var licenseId = await connection.QuerySingleAsync<long>("SELECT TOP 1 id FROM license WHERE kind = 'license' ORDER BY id");
+        var start = new DateOnly(2020, 1, 1);
+        foreach (var reason in Enum.GetValues<GrantEndReason>())
+        {
+            await connection.ExecuteAsync(
+                """
+                INSERT INTO license_grant (license_id, person_id, source, start_date, end_date, end_reason, note, created_by, created_at, closed_by, closed_at)
+                VALUES (@LicenseId, @PersonId, @Source, @Start, @Start, @Reason, N'nota', N'admin@spin', @Now, N'admin@spin', @Now)
+                """,
+                new { LicenseId = licenseId, PersonId = personId, Source = EnumText.Of(LicenseSource.Entra), Start = start, Reason = EnumText.Of(reason), Now });
+            start = start.AddDays(10);
+        }
+
+        var reasons = (await connection.QueryAsync<string>("SELECT end_reason FROM license_grant ORDER BY start_date"))
+            .Select(EnumText.Parse<GrantEndReason>)
+            .ToList();
+        reasons.ShouldBe(Enum.GetValues<GrantEndReason>());
     }
 
     [Fact]

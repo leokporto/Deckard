@@ -14,6 +14,11 @@ public sealed class SyncRunRow
     public int CreatedCount { get; init; }
     public int UpdatedCount { get; init; }
     public int DisabledCount { get; init; }
+    public int LicensesCreated { get; init; }
+    public int LicensesUpdated { get; init; }
+    public int LicensesDeactivated { get; init; }
+    public int GrantsOpened { get; init; }
+    public int GrantsClosed { get; init; }
     public string? ErrorMessage { get; init; }
 }
 
@@ -25,20 +30,28 @@ public sealed record NewSyncRun(
     int CreatedCount,
     int UpdatedCount,
     int DisabledCount,
+    int LicensesCreated,
+    int LicensesUpdated,
+    int LicensesDeactivated,
+    int GrantsOpened,
+    int GrantsClosed,
     string? ErrorMessage);
 
 public sealed class SyncRunStore(Db db)
 {
     private const string SelectRun = """
         SELECT {0} id, started_at, finished_at, triggered_by, status AS status_text, created_count, updated_count,
-               disabled_count, error_message
+               disabled_count, licenses_created, licenses_updated, licenses_deactivated, grants_opened, grants_closed,
+               error_message
         FROM sync_run
         """;
 
     private const string InsertSql = """
-        INSERT INTO sync_run (started_at, finished_at, triggered_by, status, created_count, updated_count, disabled_count, error_message)
+        INSERT INTO sync_run (started_at, finished_at, triggered_by, status, created_count, updated_count, disabled_count,
+                              licenses_created, licenses_updated, licenses_deactivated, grants_opened, grants_closed, error_message)
         OUTPUT INSERTED.id
-        VALUES (@StartedAt, @FinishedAt, @TriggeredBy, @Status, @CreatedCount, @UpdatedCount, @DisabledCount, @ErrorMessage)
+        VALUES (@StartedAt, @FinishedAt, @TriggeredBy, @Status, @CreatedCount, @UpdatedCount, @DisabledCount,
+                @LicensesCreated, @LicensesUpdated, @LicensesDeactivated, @GrantsOpened, @GrantsClosed, @ErrorMessage)
         """;
 
     private static readonly string GetSql = string.Format(SelectRun, "") + " WHERE id = @Id";
@@ -56,6 +69,11 @@ public sealed class SyncRunStore(Db db)
                 run.CreatedCount,
                 run.UpdatedCount,
                 run.DisabledCount,
+                run.LicensesCreated,
+                run.LicensesUpdated,
+                run.LicensesDeactivated,
+                run.GrantsOpened,
+                run.GrantsClosed,
                 run.ErrorMessage,
             }, transaction, cancellationToken: token));
             return await connection.QuerySingleAsync<SyncRunRow>(new CommandDefinition(GetSql, new { Id = id }, transaction, cancellationToken: token));

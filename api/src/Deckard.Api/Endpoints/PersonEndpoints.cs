@@ -18,6 +18,7 @@ public static class PersonEndpoints
         reader.MapGet("/", ListAsync);
         reader.MapGet("/{id:long}", GetAsync);
         reader.MapGet("/{id:long}/assets", GetAssetsAsync);
+        reader.MapGet("/{id:long}/licenses", GetLicensesAsync);
 
         var admin = app.MapGroup("/api/persons").RequireAuthorization(Policies.Admin);
         admin.MapPost("/", CreateAsync).WithValidation<CreatePersonRequest>();
@@ -38,6 +39,14 @@ public static class PersonEndpoints
     {
         var person = await store.GetAsync(id, ct);
         return person is null ? NotFound() : TypedResults.Ok(ToDetail(person));
+    }
+
+    /// <summary>Licenses granted to the person and the ones the person holds (feature 003, FR-036).</summary>
+    private static async Task<Results<Ok<PersonLicenses>, NotFound<ProblemDetails>>> GetLicensesAsync(
+        long id, LicenseStore store, CancellationToken ct)
+    {
+        var licenses = await store.GetForPersonAsync(id, ct);
+        return licenses is null ? NotFound() : TypedResults.Ok(LicenseMapping.ToPersonLicenses(licenses));
     }
 
     private static async Task<Results<Ok<PersonAssetsResponse>, NotFound<ProblemDetails>>> GetAssetsAsync(

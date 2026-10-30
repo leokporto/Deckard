@@ -1,7 +1,8 @@
 namespace Deckard.Core.Sync;
 
 /// <summary>
-/// Snapshot of a member account read from Entra ID (research R5). Never written back (constitution IV).
+/// Snapshot of a member account read from Entra ID (research R5). <see cref="AssignedSkuIds"/> are the skuId of
+/// its assignedLicenses (feature 003, research R8). Never written back (constitution IV).
 /// </summary>
 public sealed record EntraUser(
     Guid ObjectId,
@@ -11,4 +12,5 @@ public sealed record EntraUser(
     string? JobTitle,
     string? Department,
     bool AccountEnabled,
-    bool HasLicense);
+    bool HasLicense,
+    IReadOnlyList<Guid> AssignedSkuIds);

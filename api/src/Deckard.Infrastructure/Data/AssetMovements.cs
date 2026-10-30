@@ -169,6 +169,12 @@ public sealed class AssetMovements(Db db, TimeProvider time)
 
             if (decision.NewStatus != Status)
             {
+                // Retired or lost: its license grants end in this same transaction (feature 003, research R7).
+                if (decision.NewStatus is AssetStatus.Retired or AssetStatus.Lost)
+                {
+                    await LicenseGrants.CloseForAssetAsync(connection, transaction, assetId, decision.NewStatus, date, user, Now, token);
+                }
+
                 await ExecuteAsync(UpdateStatusSql, new { Id = assetId, Status = EnumText.Of(decision.NewStatus), Now });
                 await ExecuteAsync(InsertStatusChangeSql, new
                 {

@@ -14,6 +14,13 @@ export type AssetType =
 export type AssetStatus = 'in_stock' | 'in_use' | 'in_repair' | 'retired' | 'lost'
 export type ServerEnvironment = 'production' | 'test' | 'development'
 export type AssignmentEndReason = 'return' | 'transfer' | 'retirement' | 'loss' | 'correction' | 'retroactive'
+export type LicenseKind = 'license' | 'package'
+export type LicenseMetric = 'per_person' | 'per_device' | 'per_core' | 'shared'
+export type LicenseOrigin = 'oem' | 'retail' | 'volume' | 'subscription' | 'partner_benefit' | 'vs_subscription'
+export type LicenseBilling = 'included_in_package' | 'fixed_cost' | 'per_seat'
+export type CostPeriod = 'monthly' | 'yearly' | 'one_time'
+export type LicenseSource = 'manual' | 'entra'
+export type GrantEndReason = 'removal' | 'asset_retired' | 'asset_lost' | 'license_deactivated' | 'sync' | 'correction'
 
 /** Effective date "yyyy-MM-dd" → "dd/MM/yyyy". */
 export function formatDate(date: string): string {
@@ -75,4 +82,58 @@ const isoDateInSaoPaulo = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/
 /** Today's date in São Paulo as "yyyy-MM-dd": the default effective date of a movement. */
 export function todayInSaoPaulo(): string {
   return isoDateInSaoPaulo.format(new Date())
+}
+
+export const licenseKindLabels: Record<LicenseKind, string> = {
+  license: 'Licença',
+  package: 'Pacote',
+}
+
+export const licenseMetricLabels: Record<LicenseMetric, string> = {
+  per_person: 'Por pessoa',
+  per_device: 'Por dispositivo',
+  per_core: 'Por core',
+  shared: 'Compartilhada',
+}
+
+export const licenseOriginLabels: Record<LicenseOrigin, string> = {
+  oem: 'OEM',
+  retail: 'Varejo',
+  volume: 'Volume',
+  subscription: 'Assinatura',
+  partner_benefit: 'Benefício de parceiro',
+  vs_subscription: 'Visual Studio subscription',
+}
+
+export const licenseBillingLabels: Record<LicenseBilling, string> = {
+  included_in_package: 'Incluída em pacote',
+  fixed_cost: 'Custo fixo',
+  per_seat: 'Por seat',
+}
+
+export const costPeriodLabels: Record<CostPeriod, string> = {
+  monthly: 'Mensal',
+  yearly: 'Anual',
+  one_time: 'Pagamento único',
+}
+
+export const licenseSourceLabels: Record<LicenseSource, string> = {
+  manual: 'Manual',
+  entra: 'Entra ID',
+}
+
+export const grantEndReasonLabels: Record<GrantEndReason, string> = {
+  removal: 'Remoção',
+  asset_retired: 'Desativação do ativo',
+  asset_lost: 'Perda do ativo',
+  license_deactivated: 'Desativação da licença',
+  sync: 'Sincronização',
+  correction: 'Correção',
+}
+
+const currencyFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
+/** Amount in reais → "R$ 1.234,56". */
+export function formatCurrency(value: number): string {
+  return currencyFormat.format(value)
 }

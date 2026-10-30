@@ -60,6 +60,7 @@ app.MapHealthEndpoints();
 app.MapMeEndpoints();
 app.MapPersonEndpoints();
 app.MapAssetEndpoints();
+app.MapLicenseEndpoints();
 app.MapSyncEndpoints();
 
 app.MapFallbackToFile("index.html").AllowAnonymous();

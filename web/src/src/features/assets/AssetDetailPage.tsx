@@ -8,6 +8,7 @@ import { assetStatusLabels, assetTypeLabels, formatDate, serverEnvironmentLabels
 import { useAsset } from './api'
 import { AssetFormDialog } from './AssetForm'
 import { MovementDialog, type MovementKind } from './MovementDialogs'
+import { AssetLicensesSection } from './AssetLicensesSection'
 import { AssetTimeline } from './AssetTimeline'
 import { allowedStatusTargets, canAssign, isServer } from './rules'
 
@@ -117,6 +118,8 @@ export function AssetDetailPage() {
           </dl>
         </CardContent>
       </Card>
+
+      <AssetLicensesSection assetId={a.id} />
 
       <AssetTimeline assetId={a.id} />
 

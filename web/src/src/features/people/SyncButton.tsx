@@ -6,6 +6,7 @@ import { RequireAdmin } from '@/features/access/RequireAdmin'
 import { apiFetch } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
 import { showApiError } from '@/lib/forms'
+import { licenseKeys } from '@/features/licenses/api'
 import { personKeys } from './api'
 
 interface SyncRun {
@@ -17,13 +18,22 @@ interface SyncRun {
   createdCount: number
   updatedCount: number
   disabledCount: number
+  licensesCreated: number
+  licensesUpdated: number
+  licensesDeactivated: number
+  grantsOpened: number
+  grantsClosed: number
   errorMessage: string | null
 }
 
 const lastSyncKey = ['sync-entra', 'last'] as const
 
 function summary(run: SyncRun): string {
-  return `${run.createdCount} criadas, ${run.updatedCount} atualizadas, ${run.disabledCount} desabilitadas`
+  return (
+    `pessoas: ${run.createdCount} criadas, ${run.updatedCount} atualizadas, ${run.disabledCount} desabilitadas; ` +
+    `licenças: ${run.licensesCreated} criadas, ${run.licensesUpdated} atualizadas, ${run.licensesDeactivated} desativadas; ` +
+    `concessões: ${run.grantsOpened} abertas, ${run.grantsClosed} encerradas`
+  )
 }
 
 export function SyncButton() {
@@ -41,7 +51,11 @@ export function SyncButton() {
     try {
       const result = await sync.mutateAsync()
       toast.success(`Sincronização concluída: ${summary(result)}.`)
-      await queryClient.invalidateQueries({ queryKey: personKeys.all })
+      // The sync also brings the Microsoft 365 licenses and grants (feature 003).
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: personKeys.all }),
+        queryClient.invalidateQueries({ queryKey: licenseKeys.all }),
+      ])
     } catch (error) {
       showApiError(error)
     }

@@ -11,13 +11,14 @@ export function createTestQueryClient(me?: Me): QueryClient {
   return client
 }
 
-export function renderWithProviders(ui: ReactNode, client: QueryClient = createTestQueryClient()) {
+/** `path` is the initial location, for pages that read route parameters. */
+export function renderWithProviders(ui: ReactNode, client: QueryClient = createTestQueryClient(), path = '/') {
   return {
     client,
     ...render(
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <MemoryRouter>{ui}</MemoryRouter>
+          <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
         </TooltipProvider>
       </QueryClientProvider>,
     ),
