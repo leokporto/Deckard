@@ -61,8 +61,8 @@ teste novo fixa a mensagem do 503 (FR-003). O resto é validado pelo quickstart.
 - [X] T007 [P] [US1] Em `web/src/src/features/assets/MovementDialogs.tsx` (linha ~168): trocar o comentário por `{/* Disabled while pending to avoid double submission. */}`, mantendo o botão desabilitado durante a requisição (R8)
 - [X] T008 [P] [US1] Em `api/src/Deckard.Api/Endpoints/HealthEndpoints.cs`: trocar o comentário por um que diga que o health check nunca consulta o banco, para o contêiner não ficar unhealthy (e ser reiniciado) por uma queda do banco; sem mencionar Azure, pausa ou cota. Comportamento inalterado (CT `/api/health`)
 - [X] T009 [P] [US1] Em `api/src/Deckard.Infrastructure/Data/SqlConnectionFactory.cs`: remover o comentário sobre `Min Pool Size` e Azure SQL
-- [ ] T010 [US1] Em `web/src/`: rodar `npm run lint`, `npx tsc --noEmit -p tsconfig.app.json` e `npx vitest run`; todos passam (D5). Com API e frontend em dev, executar D7: `/ativos` carrega sem nenhum aviso de banco
-  - Resultado (2026-10-29): lint, `tsc` e Vitest (7 testes) passam. D7 pendente: exige login no Entra pelo navegador, feito pelo responsável
+- [X] T010 [US1] Em `web/src/`: rodar `npm run lint`, `npx tsc --noEmit -p tsconfig.app.json` e `npx vitest run`; todos passam (D5). Com API e frontend em dev, executar D7: `/ativos` carrega sem nenhum aviso de banco
+  - Resultado (2026-10-29): lint, `tsc` e Vitest (7 testes) passam. D7 conferido pelo responsável no navegador (2026-10-30): `/ativos` sem aviso de banco
 
 **Checkpoint**: US1 entregue; a interface não mostra mais o aviso.
 
@@ -81,8 +81,8 @@ teste novo fixa a mensagem do 503 (FR-003). O resto é validado pelo quickstart.
 - [X] T015 [US2] Em `api/src/Deckard.Infrastructure/Data/SqlResilience.cs`: remover o `.AddTimeout(TimeSpan.FromSeconds(90))` externo; retry com `MaxRetryAttempts = 3`, `BackoffType = DelayBackoffType.Exponential`, `UseJitter = true`, `Delay = TimeSpan.FromMilliseconds(200)`, sem `MaxDelay`; timeout interno `.AddTimeout(TimeSpan.FromSeconds(15))`; manter `ShouldHandle` e o log de `OnRetry`. Comentário do método: até 4 execuções de 15 s, abaixo dos 100 s do Cloudflare (R2)
 - [X] T016 [US2] Em `api/src/Deckard.Infrastructure/Data/DatabaseStartup.cs`: `MaxRetryAttempts = 6` (≈ 50 s de atrasos com base 1 s e `MaxDelay` 20 s, ~60 s no total); comentário: espera o banco ao iniciar (VM reiniciando junto com o host, contêiner de dev subindo); erros de login não são repetidos. Sem menção ao Azure (R2)
 - [X] T017 [US2] Em `web/src/src/app/Layout.tsx`: trocar o comentário de `UnavailableNotice` de "FR-034" para "FR-003 (002)" (o comportamento não muda)
-- [ ] T018 [US2] Rodar `dotnet test api/Deckard.slnx` (T011 e T012 passam) e executar D8, D9 e D10 do `specs/002-sqlserver-vm/quickstart.md` em dev: com `docker compose stop db`, 503 com a mensagem nova e nada gravado; com `docker compose start db`, `/ativos` volta sem reiniciar a API
-  - Resultado (2026-10-29): `dotnet test` com 130 testes aprovados na imagem 2017 (T011 e T012 incluídos). D8–D10 pendentes: as rotas exigem login no Entra pelo navegador, feito pelo responsável
+- [X] T018 [US2] Rodar `dotnet test api/Deckard.slnx` (T011 e T012 passam) e executar D8, D9 e D10 do `specs/002-sqlserver-vm/quickstart.md` em dev: com `docker compose stop db`, 503 com a mensagem nova e nada gravado; com `docker compose start db`, `/ativos` volta sem reiniciar a API
+  - Resultado (2026-10-29): `dotnet test` com 130 testes aprovados na imagem 2017 (T011 e T012 incluídos). D8–D10 conferidos pelo responsável no navegador (2026-10-30)
 
 **Checkpoint**: US1 e US2 entregues; o comportamento visível da 002 está completo em dev.
 
