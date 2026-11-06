@@ -136,4 +136,12 @@ public class AssetRulesTests
     [Fact]
     public void Correction_without_holder_is_refused() =>
         AssetRules.Correct(null).Refusal.ShouldBe(AssetRules.NoHolder);
+
+    [Fact]
+    public void Offboarded_person_receives_no_asset()
+    {
+        AssetRules.Assign(AssetStatus.InStock, null, personIsActive: true, personIsOffboarded: true).Refusal.ShouldBe(AssetRules.OffboardedPerson);
+        AssetRules.Transfer(AssetStatus.InUse, A, B, personIsActive: true, personIsOffboarded: true).Refusal.ShouldBe(AssetRules.OffboardedPerson);
+        AssetRules.Assign(AssetStatus.InStock, null, personIsActive: true, personIsOffboarded: false).Allowed.ShouldBeTrue();
+    }
 }

@@ -52,7 +52,7 @@ function MovementForm({ asset, kind, onClose }: { asset: AssetDetail; kind: Move
   const needsPerson = kind === 'assign' || kind === 'transfer' || kind === 'past'
   // Only active people can receive an asset; a past period may name anyone.
   const candidates = (people.data ?? []).filter(
-    (p) => (kind === 'past' || p.isActive) && p.id !== asset.currentHolder?.personId,
+    (p) => (kind === 'past' || (p.isActive && p.offboardedOn === null)) && p.id !== asset.currentHolder?.personId,
   )
 
   function build(): Movement | null {

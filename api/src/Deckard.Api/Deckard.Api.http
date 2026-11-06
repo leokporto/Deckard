@@ -79,3 +79,126 @@ GET {{Deckard.Api_HostAddress}}/api/assets/1/licenses
 Authorization: Bearer {{token}}
 
 ###
+
+# Feature 004: access systems, accesses and offboarding. Admin for writes.
+
+GET {{Deckard.Api_HostAddress}}/api/access-systems
+Authorization: Bearer {{token}}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/access-systems
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "ERP",
+  "description": "Sistema de gestão",
+  "notes": null
+}
+
+###
+
+# 409 with "openGrants" while the system has open accesses (FR-002).
+POST {{Deckard.Api_HostAddress}}/api/access-systems/1/deactivate
+Authorization: Bearer {{token}}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/access-grants
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "systemId": 1,
+  "personId": 1,
+  "account": "joao.silva",
+  "startDate": null,
+  "note": null
+}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/access-grants/1/revoke
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "endDate": null,
+  "note": "Saiu do projeto"
+}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/access-grants/1/correction
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "note": "Lançado na pessoa errada"
+}
+
+###
+
+GET {{Deckard.Api_HostAddress}}/api/persons/1/accesses
+Authorization: Bearer {{token}}
+
+###
+
+# "Ver tarefas": 201 when opened now, 200 when already open, 409 when the person is offboarded.
+POST {{Deckard.Api_HostAddress}}/api/persons/1/offboardings
+Authorization: Bearer {{token}}
+
+###
+
+GET {{Deckard.Api_HostAddress}}/api/persons/1/offboardings
+Authorization: Bearer {{token}}
+
+###
+
+GET {{Deckard.Api_HostAddress}}/api/offboardings/1
+Authorization: Bearer {{token}}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/offboarding-tasks/1/resolve
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "not_applicable",
+  "justification": "Seat reatribuído a Maria"
+}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/offboarding-tasks/1/reopen
+Authorization: Bearer {{token}}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/offboardings/1/refresh
+Authorization: Bearer {{token}}
+
+###
+
+# 409 with "missing" (pendingTasks, itemsWithoutTask) while something is left (FR-019).
+POST {{Deckard.Api_HostAddress}}/api/offboardings/1/complete
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "effectiveDate": null
+}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/offboardings/1/cancel
+Authorization: Bearer {{token}}
+
+###
+
+POST {{Deckard.Api_HostAddress}}/api/persons/1/reinstate
+Authorization: Bearer {{token}}
+
+###

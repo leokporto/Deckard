@@ -19,12 +19,16 @@ public static class PersonEndpoints
         reader.MapGet("/{id:long}", GetAsync);
         reader.MapGet("/{id:long}/assets", GetAssetsAsync);
         reader.MapGet("/{id:long}/licenses", GetLicensesAsync);
+        reader.MapGet("/{id:long}/accesses", GetAccessesAsync);
+        reader.MapGet("/{id:long}/offboardings", ListOffboardingsAsync);
 
         var admin = app.MapGroup("/api/persons").RequireAuthorization(Policies.Admin);
         admin.MapPost("/", CreateAsync).WithValidation<CreatePersonRequest>();
         admin.MapPut("/{id:long}", UpdateAsync).WithValidation<UpdatePersonRequest>();
         admin.MapPost("/{id:long}/deactivate", (long id, PersonStore store, CancellationToken ct) => SetActiveAsync(id, false, store, ct));
         admin.MapPost("/{id:long}/reactivate", (long id, PersonStore store, CancellationToken ct) => SetActiveAsync(id, true, store, ct));
+        admin.MapPost("/{id:long}/offboardings", OpenOffboardingAsync);
+        admin.MapPost("/{id:long}/reinstate", ReinstateAsync);
 
         return app;
     }
@@ -47,6 +51,47 @@ public static class PersonEndpoints
     {
         var licenses = await store.GetForPersonAsync(id, ct);
         return licenses is null ? NotFound() : TypedResults.Ok(LicenseMapping.ToPersonLicenses(licenses));
+    }
+
+    /// <summary>Open and closed accesses of the person (feature 004, FR-008).</summary>
+    private static async Task<Results<Ok<AccessGrantResponse[]>, NotFound<ProblemDetails>>> GetAccessesAsync(
+        long id, AccessStore store, CancellationToken ct)
+    {
+        var accesses = await store.ListForPersonAsync(id, ct);
+        return accesses is null ? NotFound() : TypedResults.Ok(accesses.Select(AccessMapping.ToGrant).ToArray());
+    }
+
+    /// <summary>Open, completed and cancelled offboardings of the person, most recent first (FR-031).</summary>
+    private static async Task<Results<Ok<OffboardingSummary[]>, NotFound<ProblemDetails>>> ListOffboardingsAsync(
+        long id, OffboardingStore store, CancellationToken ct)
+    {
+        var offboardings = await store.ListForPersonAsync(id, ct);
+        return offboardings is null ? NotFound() : TypedResults.Ok(offboardings.Select(OffboardingMapping.ToSummary).ToArray());
+    }
+
+    /// <summary>"Ver tarefas": opens the offboarding and generates the checklist, or returns the open one (FR-009).</summary>
+    private static async Task<Results<Created<OffboardingDetail>, Ok<OffboardingDetail>, NotFound<ProblemDetails>, Conflict<ProblemDetails>>> OpenOffboardingAsync(
+        long id, Offboardings writes, OffboardingStore store, CurrentUser user, CancellationToken ct)
+    {
+        var (result, created) = await writes.OpenAsync(id, user.Username, ct);
+        if (result.Outcome == WriteOutcome.NotFound) return NotFound();
+        if (result.Outcome == WriteOutcome.Conflict) return Conflict(result.Message!);
+
+        var detail = OffboardingMapping.ToDetail((await store.GetAsync(result.Id, ct))!);
+        return created ? TypedResults.Created($"/api/offboardings/{result.Id}", detail) : TypedResults.Ok(detail);
+    }
+
+    /// <summary>"Reativar no Deckard" (FR-027): reopens nothing; independent of the Entra account (FR-028).</summary>
+    private static async Task<Results<Ok<PersonDetail>, NotFound<ProblemDetails>, Conflict<ProblemDetails>>> ReinstateAsync(
+        long id, Offboardings writes, PersonStore store, CurrentUser user, CancellationToken ct)
+    {
+        var result = await writes.ReinstateAsync(id, user.Username, ct);
+        return result.Outcome switch
+        {
+            WriteOutcome.NotFound => NotFound(),
+            WriteOutcome.Conflict => Conflict(result.Message!),
+            _ => TypedResults.Ok(ToDetail((await store.GetAsync(id, ct))!)),
+        };
     }
 
     private static async Task<Results<Ok<PersonAssetsResponse>, NotFound<ProblemDetails>>> GetAssetsAsync(
@@ -122,9 +167,10 @@ public static class PersonEndpoints
         TypedResults.Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "Conflito", Detail = detail });
 
     private static PersonListItem ToListItem(PersonRow p) =>
-        new(p.Id, p.Source, p.DisplayName, p.Email, p.JobTitle, p.Department, p.AccountEnabled, p.IsActive, p.OpenAssetCount);
-
-    private static PersonDetail ToDetail(PersonRow p) =>
         new(p.Id, p.Source, p.DisplayName, p.Email, p.JobTitle, p.Department, p.AccountEnabled, p.IsActive, p.OpenAssetCount,
-            p.Phone, p.Notes, p.EntraObjectId, p.CreatedAt, p.UpdatedAt);
+            p.OffboardedOn, p.OpenOffboardingId is not null);
+
+    internal static PersonDetail ToDetail(PersonRow p) =>
+        new(p.Id, p.Source, p.DisplayName, p.Email, p.JobTitle, p.Department, p.AccountEnabled, p.IsActive, p.OpenAssetCount,
+            p.Phone, p.Notes, p.EntraObjectId, p.CreatedAt, p.UpdatedAt, p.OffboardedOn, p.OpenOffboardingId is not null, p.OpenOffboardingId);
 }

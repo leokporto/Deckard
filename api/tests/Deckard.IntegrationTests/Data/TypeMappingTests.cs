@@ -1,6 +1,8 @@
 using Dapper;
+using Deckard.Core.Access;
 using Deckard.Core.Assets;
 using Deckard.Core.Licenses;
+using Deckard.Core.Offboarding;
 using Deckard.Core.People;
 using Deckard.Core.Sync;
 using Deckard.Infrastructure.Data;
@@ -242,6 +244,97 @@ public sealed class TypeMappingTests(SqlServerFixture database) : IntegrationTes
             InsertAssetAsync(connection, " nb-001", AssetType.Notebook, AssetStatus.InStock));
         error.Number.ShouldBe(SqlErrors.UniqueIndex);
         SqlErrors.TryGetConstraintName(error.Message).ShouldBe("ux_asset_tag");
+    }
+
+    [Fact]
+    public async Task Access_and_offboarding_enums_round_trip_and_fit_the_schema()
+    {
+        await using var connection = Open();
+
+        await RoundTrip<AccessEndReason>(connection);
+        await RoundTrip<OffboardingStatus>(connection);
+        await RoundTrip<OffboardingTaskKind>(connection);
+        await RoundTrip<OffboardingTaskStatus>(connection);
+
+        EnumText.Of(OffboardingTaskStatus.NotApplicable).ShouldBe("not_applicable");
+        EnumText.Of(OffboardingTaskKind.TransferHolder).ShouldBe("transfer_holder");
+        EnumText.Of(OffboardingTaskKind.ReduceSeat).ShouldBe("reduce_seat");
+        EnumText.Of(AssignmentEndReason.Offboarding).ShouldBe("offboarding");
+        EnumText.Of(GrantEndReason.Offboarding).ShouldBe("offboarding");
+        EnumText.Of(AccessEndReason.Offboarding).ShouldBe("offboarding");
+
+        var personId = await connection.QuerySingleAsync<long>(
+            "INSERT INTO person (source, display_name, created_at, updated_at) OUTPUT INSERTED.id VALUES ('manual', N'Ana', @Now, @Now)",
+            new { Now });
+        var systemId = await connection.QuerySingleAsync<long>(
+            "INSERT INTO access_system (name, created_at, updated_at) OUTPUT INSERTED.id VALUES (N'ERP', @Now, @Now)", new { Now });
+
+        var start = new DateOnly(2020, 1, 1);
+        foreach (var reason in Enum.GetValues<AccessEndReason>())
+        {
+            await connection.ExecuteAsync(
+                """
+                INSERT INTO access_grant (system_id, person_id, account, start_date, end_date, end_reason, note, created_by, created_at, closed_by, closed_at)
+                VALUES (@SystemId, @PersonId, N'ana', @Start, @End, @Reason, N'nota', N'admin@spin', @Now, N'admin@spin', @Now)
+                """,
+                new { SystemId = systemId, PersonId = personId, Start = start, End = start.AddDays(1), Reason = EnumText.Of(reason), Now });
+            start = start.AddDays(10);
+        }
+
+        (await connection.QueryAsync<string>("SELECT end_reason FROM access_grant ORDER BY start_date"))
+            .Select(EnumText.Parse<AccessEndReason>).ShouldBe(Enum.GetValues<AccessEndReason>());
+
+        foreach (var status in new[] { OffboardingStatus.Open, OffboardingStatus.Cancelled })
+        {
+            var closed = status != OffboardingStatus.Open;
+            await connection.ExecuteAsync(
+                """
+                INSERT INTO offboarding (person_id, status, opened_by, opened_at, checklist_generated_at, closed_by, closed_at)
+                VALUES (@PersonId, @Status, N'admin@spin', @Now, @Now, @ClosedBy, @ClosedAt)
+                """,
+                new { PersonId = personId, Status = EnumText.Of(status), ClosedBy = closed ? "admin@spin" : null, ClosedAt = closed ? Now : (DateTimeOffset?)null, Now });
+        }
+
+        var offboardingId = await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO offboarding (person_id, status, effective_date, opened_by, opened_at, checklist_generated_at, closed_by, closed_at)
+            OUTPUT INSERTED.id
+            VALUES (@PersonId, @Status, @Effective, N'admin@spin', @Now, @Now, N'admin@spin', @Now)
+            """,
+            new { PersonId = personId, Status = EnumText.Of(OffboardingStatus.Completed), Effective = new DateOnly(2026, 3, 1), Now });
+
+        var licenseId = await connection.QuerySingleAsync<long>(
+            "INSERT INTO license (kind, name, metric, created_at, updated_at) OUTPUT INSERTED.id VALUES ('license', N'VS', 'per_person', @Now, @Now)",
+            new { Now });
+        foreach (var status in Enum.GetValues<OffboardingTaskStatus>())
+        {
+            var resolved = status != OffboardingTaskStatus.Pending;
+            var holderLicense = await connection.QuerySingleAsync<long>(
+                "INSERT INTO license (kind, name, metric, created_at, updated_at) OUTPUT INSERTED.id VALUES ('license', @Name, 'per_person', @Now, @Now)",
+                new { Name = $"L-{status}", Now });
+            await connection.ExecuteAsync(
+                """
+                INSERT INTO offboarding_task (offboarding_id, kind, license_id, status, justification, resolved_by, resolved_at, created_at)
+                VALUES (@OffboardingId, @Kind, @LicenseId, @Status, N'motivo', @ResolvedBy, @ResolvedAt, @Now)
+                """,
+                new
+                {
+                    OffboardingId = offboardingId,
+                    Kind = EnumText.Of(OffboardingTaskKind.TransferHolder),
+                    LicenseId = holderLicense,
+                    Status = EnumText.Of(status),
+                    ResolvedBy = resolved ? "admin@spin" : null,
+                    ResolvedAt = resolved ? Now : (DateTimeOffset?)null,
+                    Now,
+                });
+        }
+
+        (await connection.QueryAsync<string>("SELECT status FROM offboarding_task ORDER BY id"))
+            .Select(EnumText.Parse<OffboardingTaskStatus>).ShouldBe(Enum.GetValues<OffboardingTaskStatus>());
+        (await connection.QueryAsync<string>("SELECT status FROM offboarding ORDER BY id"))
+            .Select(EnumText.Parse<OffboardingStatus>)
+            .ShouldBe([OffboardingStatus.Open, OffboardingStatus.Cancelled, OffboardingStatus.Completed]);
+        licenseId.ShouldBeGreaterThan(0);
     }
 
     private static async Task RoundTrip<T>(SqlConnection connection)

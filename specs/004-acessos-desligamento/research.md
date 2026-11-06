@@ -94,8 +94,9 @@ Decisões técnicas da feature. A base técnica da 001 (com os ajustes de banco 
      registro em `asset_status_change`; ativo `in_repair` fica `in_repair`, sem detentor;
   6. encerra com `offboarding` todas as concessões de licença abertas da pessoa, inclusive `entra`
      (exceção à 003 FR-030, FR-021);
-  7. reduz em 1 a `quantity` de cada licença `manual` cuja tarefa `reduce_seat` está `done` e cuja
-     concessão foi encerrada no passo 6 (FR-022a); nunca abaixo de 0;
+  7. reduz em 1 a `quantity` da licença `manual` de cada tarefa `reduce_seat` `done` do desligamento
+     (via `license_grant_id` → `license_id`), **esteja a concessão encerrada no passo 6 ou antes**
+     (FR-022a, achado U1); nunca abaixo de 0; duas tarefas `done` da mesma licença reduzem 2;
   8. encerra com `offboarding` os acessos abertos da pessoa;
   9. marca o desligamento `completed` com data efetiva, autor e momento.
   Itens já encerrados antes não são tocados (`WHERE end_date IS NULL`).
@@ -107,16 +108,22 @@ Decisões técnicas da feature. A base técnica da 001 (com os ajustes de banco 
 ## R6. Concorrência
 
 - **Decision**:
-  - Abrir desligamento: o índice único filtrado garante um aberto; violação (2601/2627) é tratada
-    como "já existe" e devolve o aberto.
+  - Abrir desligamento: lê a pessoa com `UPDLOCK` e recusa com 409 se ela está desligada (R7,
+    FR-009); a reativação também bloqueia a pessoa, então abrir e reativar se serializam. O índice
+    único filtrado garante um aberto; violação (2601/2627) é tratada como "já existe" e devolve o
+    aberto.
   - Marcar, reabrir, atualizar, cancelar e concluir começam bloqueando a linha do `offboarding`; só
     `status = 'open'` aceita alteração (FR-026).
   - Os caminhos que **criam itens para uma pessoa** passam a ler a pessoa com `UPDLOCK` para conferir
     se ela está desligada (FR-030): entrega e transferência de ativo (`AssetMovements`), concessão de
-    licença a pessoa (`LicenseGrants`) e concessão de acesso (`AccessGrants`). Como a pessoa é
-    sempre a última linha bloqueada (ativo → licença → pessoa), a conclusão e esses caminhos se
-    serializam pela pessoa; deadlock residual (1205) já é transitório em `SqlErrors` e repete a
-    transação inteira.
+    licença a pessoa (`LicenseGrants`) e concessão de acesso (`AccessGrants`). A pessoa é sempre a
+    última linha bloqueada (ativo → licença → pessoa; sistema → pessoa no acesso). Hoje
+    `LicenseGrants.GrantAsync` lê a pessoa **antes** de bloquear a `license`: ao ganhar o `UPDLOCK`,
+    essa leitura passa para depois do bloqueio da licença (achado I1). Assim a conclusão e esses
+    caminhos se serializam pela pessoa; deadlock residual (1205) já é transitório em `SqlErrors` e
+    repete a transação inteira.
+  - `AssetMovements.AddPastAssignmentAsync` (vínculo retroativo da 001) **não** recusa pessoa
+    desligada: registra histórico, não concede item (Edge Cases da spec).
   - A sincronização (applock `deckard:entra-sync`) **não** é bloqueada pela conclusão. Uma concessão
     `entra` aberta pela sincronização logo depois da conclusão é o comportamento esperado para
     pessoa desligada (FR-030: a sincronização continua refletindo o Entra); uma encerrada pela
@@ -130,6 +137,13 @@ Decisões técnicas da feature. A base técnica da 001 (com os ajustes de banco 
   sincronização M365 não passa por essas regras (003 FR-029 continua valendo). Pessoa com
   desligamento **aberto** continua recebendo itens (a pessoa ainda não saiu); o item fica sem tarefa
   até "Atualizar checklist".
+- **Decision** (clarificação de 2026-11-06): `OffboardingRules.CheckOpen` também recebe
+  `personIsOffboarded` e recusa abrir desligamento para pessoa desligada, com mensagem pt-BR
+  "Pessoa já desligada; reative-a antes de abrir um novo desligamento". Vale inclusive para
+  concessão `entra` reaberta pela sincronização depois do "Desligar": ela fica aberta até a
+  reativação ou até a feature 005 avisar. Sem essa recusa, o índice
+  `ux_offboarding_offboarded` só barraria o segundo "Desligar", com erro de constraint em vez de
+  mensagem.
 - **Rationale**: FR-030 e Edge Cases da spec. Não é "situação irregular" do princípio VI: é o estado
   decidido pelo próprio Admin no Deckard, como a pessoa manual desativada da 001.
 
@@ -139,9 +153,12 @@ Decisões técnicas da feature. A base técnica da 001 (com os ajustes de banco 
   etiqueta do ativo na 001) e `access_grant` (pessoa, sistema, conta, período, motivo, autor). Uma
   concessão aberta por pessoa e sistema via `UNIQUE INDEX (system_id, person_id) WHERE end_date IS
   NULL`; sobreposição de períodos conferida na aplicação (como `LicenseGrants.OverlapSql`). Motivos:
-  `revocation`, `offboarding`, `system_deactivated`, `correction`; "correção" exige nota (`CHECK`) e
-  usa rota própria, como na 003. Desativar o sistema encerra os acessos abertos com
-  `system_deactivated` na mesma transação (FR-002); reativar não reabre nada.
+  `revocation`, `offboarding`, `correction`; "correção" exige nota (`CHECK`) e usa rota própria,
+  como na 003. Desativar o sistema com acesso aberto é **recusado** com 409 e a lista dos acessos
+  abertos (FR-002); a conferência é feita com `UPDLOCK` no sistema, que também é o primeiro
+  bloqueio da concessão de acesso, então desativar e conceder se serializam.
+- **Rationale da recusa**: a constitution V só admite encerramento em massa no desligamento
+  (achado C1 do `/speckit-analyze`, decisão do responsável em 2026-11-06).
 - **Rationale**: mesmo modelo de vínculo append-only das features anteriores (constitution III).
 - **Alternatives considered**: tratar sistemas como licenças `shared` (rejeitada pela spec: não são
   licença controlada e não têm quantidade, cobrança nem métrica).
@@ -160,15 +177,15 @@ Decisões técnicas da feature. A base técnica da 001 (com os ajustes de banco 
 
 - **Decision**:
   - `web/src/src/features/systems/` (o nome `access` já é usado pela tela de "sem acesso"):
-    `SystemListPage` (catálogo com contagem de acessos abertos e quem os tem), `SystemForm`,
-    `AccessDialogs` (conceder, revogar, corrigir) e `api.ts`. Rota `/sistemas`; item "Sistemas" no
-    menu.
+    `SystemListPage` (catálogo com contagem de acessos abertos), `SystemDetailPage` (dados do
+    sistema e quem tem acesso, com a conta), `SystemForm`, `AccessDialogs` (conceder, revogar,
+    corrigir) e `api.ts`. Rotas `/sistemas` e `/sistemas/:id`; item "Sistemas" no menu.
   - `web/src/src/features/offboarding/`: `OffboardingPage` (checklist, andamento, "Atualizar
     checklist", "Desligar", "Cancelar desligamento", histórico), `ResolveTaskDialog`,
     `CompleteDialog` (data efetiva; mostra a lista de pendências do 409) e `api.ts`. Rota
     `/pessoas/:id/desligamento`.
-  - `features/people/`: `PersonAccessSection`, botão "Ver tarefas" (abre o desligamento e navega),
-    selo "Desligada em dd/mm/aaaa", ação "Reativar no Deckard" e filtro de situação na lista.
+  - `features/people/`: `PersonAccessSection`, botão "Ver tarefas" (abre o desligamento e navega;
+    oculto para pessoa desligada, que mostra "Reativar no Deckard" no lugar), selo "Desligada em dd/mm/aaaa", ação "Reativar no Deckard" e filtro de situação na lista.
   - Depois de concluir, a SPA invalida pessoas, ativos, licenças e sistemas.
 - **Rationale**: mesma organização por feature da 001 e da 003; nenhuma dependência nova.
 

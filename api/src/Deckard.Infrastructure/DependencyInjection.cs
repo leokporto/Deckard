@@ -28,6 +28,10 @@ public static class DependencyInjection
         services.AddSingleton<AssetMovements>();
         services.AddSingleton<LicenseStore>();
         services.AddSingleton<LicenseGrants>();
+        services.AddSingleton<AccessStore>();
+        services.AddSingleton<AccessGrants>();
+        services.AddSingleton<OffboardingStore>();
+        services.AddSingleton<Offboardings>();
         services.AddSingleton<SyncRunStore>();
         services.AddSingleton<IEntraDirectoryReader, GraphEntraDirectoryReader>();
         services.AddSingleton<EntraSyncService>();

@@ -5,13 +5,28 @@ import { Input } from '@/components/ui/input'
 import { DataTable } from '@/components/DataTable'
 import { columnHelper } from '@/lib/table'
 import { RequireAdmin } from '@/features/access/RequireAdmin'
-import { personSourceLabels, type PersonSource } from '@/lib/format'
+import { formatDate, personSourceLabels, type PersonSource } from '@/lib/format'
 import { selectClassName } from '@/lib/forms'
 import { personSituation, usePeople, type PersonListItem } from './api'
 import { PersonFormDialog } from './PersonForm'
 import { SyncButton } from './SyncButton'
 
 type Situation = 'all' | 'Habilitada' | 'Desabilitada' | 'Ativa' | 'Desativada'
+
+// Independent of the Entra situation: "desligada no Deckard" is a Deckard decision (FR-028, FR-032).
+type OffboardingFilter = 'all' | 'offboarded' | 'open' | 'none'
+
+function offboardingSituation(person: PersonListItem): string {
+  if (person.offboardedOn) return `Desligada em ${formatDate(person.offboardedOn)}`
+  return person.hasOpenOffboarding ? 'Desligamento aberto' : '—'
+}
+
+function matchesOffboarding(person: PersonListItem, filter: OffboardingFilter): boolean {
+  if (filter === 'offboarded') return person.offboardedOn !== null
+  if (filter === 'open') return person.hasOpenOffboarding
+  if (filter === 'none') return person.offboardedOn === null && !person.hasOpenOffboarding
+  return true
+}
 
 const column = columnHelper<PersonListItem>()
 const columns = column.columns([
@@ -21,6 +36,7 @@ const columns = column.columns([
   column.accessor('department', { header: 'Departamento', cell: (info) => info.getValue() ?? '—' }),
   column.accessor('source', { header: 'Origem', cell: (info) => personSourceLabels[info.getValue()] }),
   column.display({ id: 'situation', header: 'Situação', cell: (info) => personSituation(info.row.original) }),
+  column.display({ id: 'offboarding', header: 'Desligamento', cell: (info) => offboardingSituation(info.row.original) }),
   column.accessor('openAssetCount', { header: 'Ativos em uso' }),
 ])
 
@@ -30,6 +46,7 @@ export function PeopleListPage() {
   const [search, setSearch] = useState('')
   const [source, setSource] = useState<PersonSource | 'all'>('all')
   const [situation, setSituation] = useState<Situation>('all')
+  const [offboarding, setOffboarding] = useState<OffboardingFilter>('all')
   const [creating, setCreating] = useState(false)
 
   const rows = useMemo(() => {
@@ -38,9 +55,10 @@ export function PeopleListPage() {
       (p) =>
         (term === '' || p.displayName.toLowerCase().includes(term) || (p.email ?? '').toLowerCase().includes(term)) &&
         (source === 'all' || p.source === source) &&
-        (situation === 'all' || personSituation(p) === situation),
+        (situation === 'all' || personSituation(p) === situation) &&
+        matchesOffboarding(p, offboarding),
     )
-  }, [people.data, search, source, situation])
+  }, [people.data, search, source, situation, offboarding])
 
   return (
     <div className="space-y-4">
@@ -80,6 +98,17 @@ export function PeopleListPage() {
           <option value="Desabilitada">Desabilitada</option>
           <option value="Ativa">Ativa</option>
           <option value="Desativada">Desativada</option>
+        </select>
+        <select
+          aria-label="Desligamento"
+          className={selectClassName}
+          value={offboarding}
+          onChange={(e) => setOffboarding(e.target.value as OffboardingFilter)}
+        >
+          <option value="all">Todos os desligamentos</option>
+          <option value="offboarded">Desligadas</option>
+          <option value="open">Com desligamento aberto</option>
+          <option value="none">Ativas no Deckard</option>
         </select>
       </div>
 

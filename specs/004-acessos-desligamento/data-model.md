@@ -13,7 +13,7 @@ datas `date`, momentos `datetimeoffset(3)`, autor = UPN do token (`nvarchar(320)
 | name_key | computada `UPPER(LTRIM(RTRIM(name)))` PERSISTED | `UNIQUE` (FR-001) |
 | description | nvarchar(500) NULL | |
 | notes | nvarchar(max) NULL | |
-| is_active | bit, default 1 | desativar encerra acessos abertos (FR-002) |
+| is_active | bit, default 1 | desativar é recusado com acesso aberto (FR-002) |
 | created_at, updated_at | datetimeoffset(3) | |
 
 ## access_grant (novo, append-only)
@@ -26,7 +26,7 @@ datas `date`, momentos `datetimeoffset(3)`, autor = UPN do token (`nvarchar(320)
 | account | nvarchar(200) | obrigatório, 1–200 (FR-003) |
 | start_date | date | não futura (aplicação) |
 | end_date | date NULL | `>= start_date` |
-| end_reason | nvarchar(30) NULL | `revocation`, `offboarding`, `system_deactivated`, `correction` |
+| end_reason | nvarchar(30) NULL | `revocation`, `offboarding`, `correction` |
 | note | nvarchar(max) NULL | obrigatória quando `correction` (`CHECK`) |
 | created_by, created_at | | |
 | closed_by, closed_at | NULL | `CHECK`: os quatro campos de encerramento juntos |
@@ -63,8 +63,8 @@ open ──"Desligar"──▶ completed ──"Reativar no Deckard"──▶ co
   └──"Cancelar"────▶ cancelled
 ```
 
-`completed` e `cancelled` não aceitam mais alteração de tarefas (FR-026). Reativar exige que a
-pessoa não tenha desligamento aberto.
+`completed` e `cancelled` não aceitam mais alteração de tarefas (FR-026). Pessoa desligada nunca
+tem desligamento aberto (FR-009), então reativar só exige que ela esteja desligada.
 
 ## offboarding_task (novo)
 
@@ -115,7 +115,7 @@ tarefa existente (R4).
 |---|---|---|
 | `AssignmentEndReason` | + `Offboarding` | `Core/Assets` |
 | `GrantEndReason` | + `Offboarding` | `Core/Licenses` |
-| `AccessEndReason` | `Revocation`, `Offboarding`, `SystemDeactivated`, `Correction` | `Core/Access` |
+| `AccessEndReason` | `Revocation`, `Offboarding`, `Correction` | `Core/Access` |
 | `OffboardingStatus` | `Open`, `Completed`, `Cancelled` | `Core/Offboarding` |
 | `OffboardingTaskKind` | `CollectAsset`, `RemoveLicense`, `ReduceSeat`, `RevokeAccess`, `TransferHolder` | `Core/Offboarding` |
 | `OffboardingTaskStatus` | `Pending`, `Done`, `NotApplicable` | `Core/Offboarding` |
@@ -128,7 +128,7 @@ Ida e volta texto ↔ enum coberta em `TypeMappingTests`, como na 003.
 |---|---|
 | `asset_assignment` | `end_reason = 'offboarding'`; ativo `in_use` → `in_stock` (+ `asset_status_change`); `in_repair` permanece |
 | `license_grant` à pessoa (manual ou `entra`) | `end_reason = 'offboarding'` |
-| licença `manual` + tarefa `reduce_seat` `done` | `quantity = quantity - 1` (mínimo 0) |
+| licença `manual` + tarefa `reduce_seat` `done` (concessão encerrada agora ou antes) | `quantity = quantity - 1` por tarefa (mínimo 0) |
 | `access_grant` | `end_reason = 'offboarding'` |
 | `license` da qual é titular | nada (titular é alterado pelo Admin na edição da licença) |
 | `offboarding` | `completed`, `effective_date`, `closed_by`, `closed_at` |
@@ -137,5 +137,5 @@ Data de fim dos encerramentos = data efetiva. Itens já encerrados não são toc
 
 ## Limpeza dos testes de integração
 
-`IntegrationTest` passa a apagar, nesta ordem, antes das tabelas da 003 e da 001:
+`SqlServerFixture` (`api/tests/Deckard.IntegrationTests/Infrastructure/SqlServerFixture.cs`) passa a apagar, nesta ordem, antes das tabelas da 003 e da 001:
 `offboarding_task`, `offboarding`, `access_grant`, `access_system`.

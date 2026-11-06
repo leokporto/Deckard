@@ -18,6 +18,8 @@ const ana: PersonListItem = {
   accountEnabled: null,
   isActive: true,
   openAssetCount: 0,
+  offboardedOn: null,
+  hasOpenOffboarding: false,
 }
 
 const server: AssetListItem = {

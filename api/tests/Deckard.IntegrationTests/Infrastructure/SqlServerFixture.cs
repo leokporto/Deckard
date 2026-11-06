@@ -13,6 +13,10 @@ namespace Deckard.IntegrationTests.Infrastructure;
 public sealed class SqlServerFixture : IAsyncLifetime
 {
     private const string ResetSql = """
+        DELETE FROM offboarding_task;
+        DELETE FROM offboarding;
+        DELETE FROM access_grant;
+        DELETE FROM access_system;
         DELETE FROM license_grant;
         DELETE FROM license WHERE parent_id IS NOT NULL;
         DELETE FROM license;

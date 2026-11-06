@@ -50,7 +50,8 @@ function GrantForm({ license, onClose }: { license: LicenseDetail; onClose: () =
   const suggestedCores = selectedAsset.data?.cpuCores?.toString() ?? ''
   const unitsValue = unitsEdited ? units : suggestedCores
 
-  const personCandidates = (people.data ?? []).filter((p) => p.isActive)
+  // An offboarded person receives no license (FR-030).
+  const personCandidates = (people.data ?? []).filter((p) => p.isActive && p.offboardedOn === null)
   const assetCandidates = (assets.data ?? []).filter((a) => a.status !== 'retired' && a.status !== 'lost')
 
   async function submit(event: FormEvent) {

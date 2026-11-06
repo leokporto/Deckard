@@ -1,22 +1,30 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { RequireAdmin } from '@/features/access/RequireAdmin'
-import { formatDateTime, personSourceLabels } from '@/lib/format'
+import { useOpenOffboarding, useReinstatePerson } from '@/features/offboarding/api'
+import { formatDate, formatDateTime, personSourceLabels } from '@/lib/format'
 import { showApiError } from '@/lib/forms'
 import { personSituation, usePerson, useSetPersonActive } from './api'
+import { PersonAccessSection } from './PersonAccessSection'
 import { PersonAssetsSection } from './PersonAssetsSection'
 import { PersonLicensesSection } from './PersonLicensesSection'
+import { PersonOffboardingsSection } from './PersonOffboardingsSection'
 import { PersonFormDialog } from './PersonForm'
 
 export function PersonDetailPage() {
   const id = Number(useParams().id)
+  const navigate = useNavigate()
   const person = usePerson(id)
   const setActive = useSetPersonActive(id)
+  const openOffboarding = useOpenOffboarding()
+  const reinstate = useReinstatePerson()
   const [editing, setEditing] = useState(false)
+  const [reinstating, setReinstating] = useState(false)
 
   if (person.isPending) return <p className="text-muted-foreground text-sm">Carregando…</p>
   if (person.isError) return <p className="text-sm">Pessoa não encontrada.</p>
@@ -32,10 +40,49 @@ export function PersonDetailPage() {
     }
   }
 
+  async function reinstatePerson() {
+    try {
+      await reinstate.mutateAsync(p.id)
+      toast.success('Pessoa reativada no Deckard.')
+      setReinstating(false)
+    } catch (error) {
+      showApiError(error)
+    }
+  }
+
+  // "Ver tarefas" opens the offboarding or shows the open one; nothing is revoked (FR-009, FR-011).
+  async function showTasks() {
+    try {
+      await openOffboarding.mutateAsync(p.id)
+      navigate(`/pessoas/${p.id}/desligamento`)
+    } catch (error) {
+      showApiError(error)
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-xl font-semibold">{p.displayName}</h1>
+        {p.hasOpenOffboarding && (
+          <Button variant="link" asChild>
+            <Link to={`/pessoas/${p.id}/desligamento`}>Ver desligamento</Link>
+          </Button>
+        )}
+        {/* An offboarded person is reinstated before a new offboarding is opened (FR-009). */}
+        {p.offboardedOn === null ? (
+          <RequireAdmin>
+            <Button variant="outline" onClick={showTasks} disabled={openOffboarding.isPending}>
+              Ver tarefas
+            </Button>
+          </RequireAdmin>
+        ) : (
+          <RequireAdmin>
+            <Button variant="outline" onClick={() => setReinstating(true)}>
+              Reativar no Deckard
+            </Button>
+          </RequireAdmin>
+        )}
         <RequireAdmin>
           <Button variant="outline" onClick={() => setEditing(true)}>
             Editar
@@ -55,6 +102,8 @@ export function PersonDetailPage() {
           <CardTitle className="flex items-center gap-2 text-base">
             Dados <Badge variant="secondary">{personSourceLabels[p.source]}</Badge>
             <Badge variant="outline">{personSituation(p)}</Badge>
+            {p.offboardedOn && <Badge variant="destructive">Desligada em {formatDate(p.offboardedOn)}</Badge>}
+            {p.hasOpenOffboarding && <Badge variant="secondary">Desligamento aberto</Badge>}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -78,6 +127,21 @@ export function PersonDetailPage() {
       <PersonAssetsSection personId={p.id} />
 
       <PersonLicensesSection personId={p.id} />
+
+      <PersonAccessSection personId={p.id} canGrant={p.offboardedOn === null} />
+
+      <PersonOffboardingsSection personId={p.id} />
+
+      <ConfirmDialog
+        open={reinstating}
+        title="Reativar no Deckard"
+        confirmLabel="Reativar"
+        pending={reinstate.isPending}
+        onConfirm={reinstatePerson}
+        onClose={() => setReinstating(false)}
+      >
+        A pessoa volta a poder receber ativos, licenças e acessos. Nenhum vínculo encerrado no desligamento é reaberto.
+      </ConfirmDialog>
 
       <PersonFormDialog open={editing} onOpenChange={setEditing} person={p} />
     </div>

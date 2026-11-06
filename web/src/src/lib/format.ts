@@ -13,14 +13,32 @@ export type AssetType =
   | 'other'
 export type AssetStatus = 'in_stock' | 'in_use' | 'in_repair' | 'retired' | 'lost'
 export type ServerEnvironment = 'production' | 'test' | 'development'
-export type AssignmentEndReason = 'return' | 'transfer' | 'retirement' | 'loss' | 'correction' | 'retroactive'
+export type AssignmentEndReason =
+  | 'return'
+  | 'transfer'
+  | 'retirement'
+  | 'loss'
+  | 'correction'
+  | 'retroactive'
+  | 'offboarding'
 export type LicenseKind = 'license' | 'package'
 export type LicenseMetric = 'per_person' | 'per_device' | 'per_core' | 'shared'
 export type LicenseOrigin = 'oem' | 'retail' | 'volume' | 'subscription' | 'partner_benefit' | 'vs_subscription'
 export type LicenseBilling = 'included_in_package' | 'fixed_cost' | 'per_seat'
 export type CostPeriod = 'monthly' | 'yearly' | 'one_time'
 export type LicenseSource = 'manual' | 'entra'
-export type GrantEndReason = 'removal' | 'asset_retired' | 'asset_lost' | 'license_deactivated' | 'sync' | 'correction'
+export type GrantEndReason =
+  | 'removal'
+  | 'asset_retired'
+  | 'asset_lost'
+  | 'license_deactivated'
+  | 'sync'
+  | 'correction'
+  | 'offboarding'
+export type AccessEndReason = 'revocation' | 'offboarding' | 'correction'
+export type OffboardingStatus = 'open' | 'completed' | 'cancelled'
+export type OffboardingTaskKind = 'collect_asset' | 'remove_license' | 'reduce_seat' | 'revoke_access' | 'transfer_holder'
+export type OffboardingTaskStatus = 'pending' | 'done' | 'not_applicable'
 
 /** Effective date "yyyy-MM-dd" → "dd/MM/yyyy". */
 export function formatDate(date: string): string {
@@ -75,6 +93,7 @@ export const endReasonLabels: Record<AssignmentEndReason, string> = {
   loss: 'Perda',
   correction: 'Correção',
   retroactive: 'Registro retroativo',
+  offboarding: 'Desligamento',
 }
 
 const isoDateInSaoPaulo = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' })
@@ -129,6 +148,33 @@ export const grantEndReasonLabels: Record<GrantEndReason, string> = {
   license_deactivated: 'Desativação da licença',
   sync: 'Sincronização',
   correction: 'Correção',
+  offboarding: 'Desligamento',
+}
+
+export const accessEndReasonLabels: Record<AccessEndReason, string> = {
+  revocation: 'Revogação',
+  offboarding: 'Desligamento',
+  correction: 'Correção',
+}
+
+export const offboardingStatusLabels: Record<OffboardingStatus, string> = {
+  open: 'Aberto',
+  completed: 'Concluído',
+  cancelled: 'Cancelado',
+}
+
+export const offboardingTaskKindLabels: Record<OffboardingTaskKind, string> = {
+  collect_asset: 'Recolher o ativo',
+  remove_license: 'Remover a licença',
+  reduce_seat: 'Reduzir o seat no portal do fornecedor',
+  revoke_access: 'Revogar o acesso',
+  transfer_holder: 'Transferir a titularidade',
+}
+
+export const offboardingTaskStatusLabels: Record<OffboardingTaskStatus, string> = {
+  pending: 'Pendente',
+  done: 'Executada',
+  not_applicable: 'Não se aplica',
 }
 
 const currencyFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })

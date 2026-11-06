@@ -65,7 +65,7 @@ Verificado contra a constitution 3.0.0.
 | II. Simplicidade | Nenhum pacote, projeto ou infraestrutura nova; uma função de checklist para três usos (R4); notificações (005) e publicação (006) fora | ✅ |
 | III. Histórico imutável | `access_grant` append-only; encerramentos do desligamento preenchem fim e motivo; sistemas desativados, nunca excluídos; desligamento cancelado fica no histórico | ✅ |
 | IV. Entra somente leitura | Nenhuma chamada nova ao Graph; a sincronização não muda; o Deckard não remove nada em serviço externo (FR-022b) | ✅ |
-| V. Nada revogado sem ação humana | O único encerramento em massa por pessoa é o "Desligar", que exige todas as tarefas resolvidas por uma pessoa e é verificado na transação, inclusive fora da interface (R5) | ✅ |
+| V. Nada revogado sem ação humana | O único encerramento em massa da feature é o "Desligar", que exige todas as tarefas resolvidas por uma pessoa e é verificado na transação, inclusive fora da interface (R5). Desativar sistema com acesso aberto é recusado, sem encerrar nada (FR-002, R8) | ✅ |
 | VI. Sinalizar, não bloquear | Itens concedidos durante o desligamento aberto são aceitos; acesso a pessoa desabilitada no Entra é aceito; avisos ficam na 005. Recusas para pessoa desligada: ver nota 1 | ✅ |
 | VII. Schema SQL é a fonte | `0003` novo; `0001` e `0002` intocados; ampliação de `CHECK` por `DROP`/`ADD` com o mesmo nome (nota 2) | ✅ |
 | VIII. Contratos HTTP explícitos | Todo endpoint novo com `Results<...>`/`TypedResults`; pendências da conclusão como extensão do `ProblemDetails` ([contracts/http-api.md](contracts/http-api.md)) | ✅ |
@@ -91,6 +91,10 @@ Entra foi o gerente de TI, e a próxima sincronização reabre a concessão se e
 tenant.
 
 **Re-check pós-design**: research, data-model, contrato e quickstart mantêm todos os itens.
+Revisado em 2026-11-06 após a clarificação sobre pessoa já desligada (R6, R7, R10): nenhum item
+muda. Revisado de novo em 2026-11-06 após o `/speckit-analyze`: a desativação de sistema deixou de
+encerrar acessos em massa (achado C1, princípio V) e a ordem de bloqueio da concessão de licença a
+pessoa foi corrigida (achado I1, R6).
 Complexity Tracking vazio.
 
 ## Project Structure
@@ -147,15 +151,15 @@ api/
     ├── Deckard.UnitTests/Access/                 # AccessRules
     └── Deckard.IntegrationTests/
         ├── Access/                               # catálogo, acesso aberto único, revogar, corrigir, desativar sistema
-        ├── Offboarding/                          # abrir (concorrente), gerar, atualizar, resolver, concluir, rollback, cancelar, reativar
+        ├── Offboarding/                          # abrir (concorrente; recusa pessoa desligada), gerar, atualizar, resolver, concluir, rollback, cancelar, reativar
         ├── Sync/                                 # sincronização não desfaz; M365 encerrado mantém tarefa pendente
         ├── Data/TypeMappingTests.cs              # enums novos
         └── Infrastructure/                       # limpeza com as tabelas novas (ordem de FK)
 
 web/src/src/
-├── app/router.tsx, app/Layout.tsx                # /sistemas, /pessoas/:id/desligamento; item "Sistemas"
+├── app/router.tsx, app/Layout.tsx                # /sistemas, /sistemas/:id, /pessoas/:id/desligamento; item "Sistemas"
 ├── lib/format.ts                                 # rótulos pt-BR dos enums novos
-├── features/systems/                             # novo: SystemListPage, SystemForm, AccessDialogs, api.ts, testes
+├── features/systems/                             # novo: SystemListPage, SystemDetailPage, SystemForm, AccessDialogs, api.ts, testes
 ├── features/offboarding/                         # novo: OffboardingPage, ResolveTaskDialog, CompleteDialog, api.ts, testes
 └── features/people/                              # PersonAccessSection, "Ver tarefas", selo e reativação, filtro na lista
 ```

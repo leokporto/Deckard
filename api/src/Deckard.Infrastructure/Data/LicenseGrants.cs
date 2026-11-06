@@ -24,7 +24,10 @@ public sealed class LicenseGrants(Db db, TimeProvider time)
         FROM license WITH (UPDLOCK, ROWLOCK) WHERE id = @Id
         """;
 
-    private const string PersonSql = "SELECT source AS source_text, is_active FROM person WHERE id = @Id";
+    private const string PersonSql = $"""
+        SELECT p.source AS source_text, p.is_active, {AccessGrants.IsOffboardedSql} AS is_offboarded
+        FROM person p WITH (UPDLOCK, ROWLOCK) WHERE p.id = @Id
+        """;
 
     private const string AssetGrantHistorySql = """
         SELECT asset_id, end_reason AS end_reason_text FROM license_grant WHERE license_id = @Id AND asset_id IS NOT NULL
@@ -76,22 +79,25 @@ public sealed class LicenseGrants(Db db, TimeProvider time)
             Task<T?> Single<T>(string sql, object parameters) =>
                 connection.QuerySingleOrDefaultAsync<T>(new CommandDefinition(sql, parameters, transaction, cancellationToken: token));
 
-            GrantTargetState target;
+            // Lock order asset → license → person (research R6 of 003 and 004): the person is always the last
+            // row locked, the same order the offboarding completion uses.
+            GrantTargetState? target = null;
             if (assetId is { } targetAssetId)
             {
                 var status = await Single<string>(LockAssetSql, new { Id = targetAssetId });
                 if (status is null) return WriteResult.Conflict(AssetNotFound);
                 target = GrantTargetState.Asset(EnumText.Parse<AssetStatus>(status));
             }
-            else
-            {
-                var person = await Single<PersonState>(PersonSql, new { Id = personId });
-                if (person is null) return WriteResult.Conflict(PersonNotFound);
-                target = GrantTargetState.Person(EnumText.Parse<PersonSource>(person.SourceText), person.IsActive);
-            }
 
             var license = await Single<LockedLicense>(LockLicenseSql, new { Id = licenseId });
             if (license is null) return WriteResult.NotFound;
+
+            if (target is null)
+            {
+                var person = await Single<PersonState>(PersonSql, new { Id = personId });
+                if (person is null) return WriteResult.Conflict(PersonNotFound);
+                target = GrantTargetState.Person(EnumText.Parse<PersonSource>(person.SourceText), person.IsActive, person.IsOffboarded);
+            }
 
             var state = new LicenseState(EnumText.Parse<LicenseKind>(license.KindText), EnumText.ParseOrNull<LicenseMetric>(license.MetricText),
                 EnumText.Parse<LicenseSource>(license.SourceText), license.IsActive);
@@ -185,6 +191,7 @@ public sealed class LicenseGrants(Db db, TimeProvider time)
     {
         public string SourceText { get; init; } = "";
         public bool IsActive { get; init; }
+        public bool IsOffboarded { get; init; }
     }
 
     private sealed class LockedLicense

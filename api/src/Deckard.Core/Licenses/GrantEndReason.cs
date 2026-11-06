@@ -8,4 +8,5 @@ public enum GrantEndReason
     LicenseDeactivated,
     Sync,
     Correction,
+    Offboarding,
 }

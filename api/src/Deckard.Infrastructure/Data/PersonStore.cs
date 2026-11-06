@@ -23,6 +23,8 @@ public sealed class PersonRow
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset UpdatedAt { get; init; }
     public int OpenAssetCount { get; init; }
+    public DateOnly? OffboardedOn { get; init; }
+    public long? OpenOffboardingId { get; init; }
 
     public PersonFields Fields => new(DisplayName, Email, JobTitle, Department, Phone, Notes);
 }
@@ -81,11 +83,16 @@ public sealed class PersonStore(Db db, TimeProvider time)
           AND aa.end_reason <> 'correction'
         ORDER BY aa.start_date DESC
         """;
+    // Offboarded = a completed offboarding not reinstated; at most one of each by the filtered unique indexes (research R2).
     private const string SelectPerson = """
         SELECT p.id, p.source AS source_text, p.entra_object_id, p.display_name, p.email, p.job_title, p.department,
                p.phone, p.account_enabled, p.is_active, p.notes, p.created_at, p.updated_at,
-               (SELECT COUNT(*) FROM asset_assignment a WHERE a.person_id = p.id AND a.end_date IS NULL) AS open_asset_count
+               (SELECT COUNT(*) FROM asset_assignment a WHERE a.person_id = p.id AND a.end_date IS NULL) AS open_asset_count,
+               done.effective_date AS offboarded_on, open_o.id AS open_offboarding_id
         FROM person p
+        OUTER APPLY (SELECT o.effective_date FROM offboarding o
+                     WHERE o.person_id = p.id AND o.status = 'completed' AND o.reinstated_at IS NULL) done
+        OUTER APPLY (SELECT o.id FROM offboarding o WHERE o.person_id = p.id AND o.status = 'open') open_o
         """;
 
     private const string ListSql = SelectPerson + " ORDER BY p.display_name";

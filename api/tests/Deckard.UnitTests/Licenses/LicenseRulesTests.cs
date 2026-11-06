@@ -135,4 +135,13 @@ public class LicenseRulesTests
     public void Package_cannot_have_a_parent() =>
         LicenseRules.CheckParent(LicenseKind.Package, 10, new ParentState(LicenseKind.Package, IsActive: true))
             .ShouldBe(LicenseRules.PackageCannotHaveParent);
+
+    [Fact]
+    public void Offboarded_person_receives_no_license()
+    {
+        LicenseRules.CheckGrant(License(LicenseMetric.PerPerson), GrantTargetState.Person(PersonSource.Entra, true, isOffboarded: true))
+            .ShouldBe(LicenseRules.OffboardedPerson);
+        LicenseRules.CheckGrant(License(LicenseMetric.Shared), GrantTargetState.Person(PersonSource.Manual, true, isOffboarded: false))
+            .ShouldBeNull();
+    }
 }

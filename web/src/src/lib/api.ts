@@ -6,6 +6,8 @@ export interface ProblemDetails {
   title?: string
   detail?: string
   errors?: Record<string, string[]>
+  /** ProblemDetails extensions, such as the open accesses or the pending tasks of a refusal. */
+  [extension: string]: unknown
 }
 
 export class ApiError extends Error {
@@ -13,6 +15,7 @@ export class ApiError extends Error {
   readonly title: string
   readonly detail: string | undefined
   readonly errors: Record<string, string[]> | undefined
+  readonly problem: ProblemDetails
 
   constructor(status: number, problem: ProblemDetails) {
     super(problem.detail ?? problem.title ?? `HTTP ${status}`)
@@ -20,6 +23,7 @@ export class ApiError extends Error {
     this.title = problem.title ?? `HTTP ${status}`
     this.detail = problem.detail
     this.errors = problem.errors
+    this.problem = problem
   }
 }
 

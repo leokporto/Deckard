@@ -19,7 +19,11 @@ public sealed class AssetMovements(Db db, TimeProvider time)
         SELECT id, person_id, start_date FROM asset_assignment WHERE asset_id = @AssetId AND end_date IS NULL
         """;
 
-    private const string PersonSql = "SELECT id, is_active FROM person WHERE id = @Id";
+    // Locked last, after the asset (research R6); offboarded people receive no asset (FR-030).
+    private const string PersonSql = $"""
+        SELECT p.id, p.is_active, {AccessGrants.IsOffboardedSql} AS is_offboarded
+        FROM person p WITH (UPDLOCK, ROWLOCK) WHERE p.id = @Id
+        """;
 
     // Half-open periods; open = '9999-12-31'; empty periods (corrections) never overlap.
     private const string OverlapSql = """
@@ -61,7 +65,7 @@ public sealed class AssetMovements(Db db, TimeProvider time)
         {
             var person = await ctx.PersonAsync(personId);
             if (person is null) return WriteResult.Conflict(PersonNotFound);
-            var decision = AssetRules.Assign(ctx.Status, ctx.Open?.PersonId, person.IsActive);
+            var decision = AssetRules.Assign(ctx.Status, ctx.Open?.PersonId, person.IsActive, person.IsOffboarded);
             return await ctx.ApplyAsync(decision, date, personId, note, user);
         });
 
@@ -70,7 +74,7 @@ public sealed class AssetMovements(Db db, TimeProvider time)
         {
             var person = await ctx.PersonAsync(personId);
             if (person is null) return WriteResult.Conflict(PersonNotFound);
-            var decision = AssetRules.Transfer(ctx.Status, ctx.Open?.PersonId, personId, person.IsActive);
+            var decision = AssetRules.Transfer(ctx.Status, ctx.Open?.PersonId, personId, person.IsActive, person.IsOffboarded);
             return await ctx.ApplyAsync(decision, date, personId, note, user);
         });
 
@@ -125,6 +129,7 @@ public sealed class AssetMovements(Db db, TimeProvider time)
     {
         public long Id { get; init; }
         public bool IsActive { get; init; }
+        public bool IsOffboarded { get; init; }
     }
 
     private sealed class MovementContext(SqlConnection connection, SqlTransaction transaction, CancellationToken token, long assetId, DateTimeOffset now)

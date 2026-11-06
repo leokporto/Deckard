@@ -56,10 +56,11 @@ Como Admin, preparar uma pessoa de teste **P** com:
 | 8 | **Atualizar checklist** | Uma tarefa nova; as resolvidas continuam iguais (FR-017) |
 | 9 | Resolver a nova, marcar "reduzir seat" como **executada**; **Desligar** com data de hoje | Notebook em reserva, desktop em reparo sem detentor, ambos com motivo "desligamento"; licenças e acessos encerrados com "desligamento"; Claude com quantidade 4; licença de pacote com disponível +1; P "Desligada em <hoje>" |
 | 10 | Entregar um ativo a P | Recusado: pessoa desligada (FR-030) |
+| 10a | Na tela de P, procurar **Ver tarefas**; pedir `POST /api/persons/{id}/offboardings` por fora | Botão ausente; pedido recusado com 409 "reative-a antes" (FR-009) |
 | 11 | Sincronizar com o Entra ID | P continua desligada (FR-028) |
 | 12 | **Reativar no Deckard** | P deixa de constar desligada; nada é reaberto (FR-027) |
 | 13 | Em outra pessoa, Ver tarefas → **Cancelar desligamento** | Vínculos inalterados; desligamento cancelado no histórico (FR-025) |
-| 14 | Desativar o sistema "ERP" com acessos abertos | Acessos encerrados com "desativação do sistema" (FR-002) |
+| 14 | Desativar o sistema "ERP" com acessos abertos; revogar os acessos; desativar de novo | Primeira tentativa recusada com a lista de pessoas e contas, nada alterado; depois da revogação, o sistema fica desativado e recusa novos acessos (FR-002) |
 
 Se o tenant de dev permitir, repetir com uma pessoa de teste que tenha Microsoft 365: remover o plano
 no Entra durante o desligamento, sincronizar e conferir que a concessão foi encerrada pela

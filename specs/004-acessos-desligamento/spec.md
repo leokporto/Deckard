@@ -42,6 +42,21 @@ dados reais ficam para a 006."
   o seat fica disponível. Para licença vinda do Entra ID a quantidade continua vindo da
   sincronização.
 
+### Session 2026-11-06
+
+- Q: O que "Ver tarefas" faz para uma pessoa já desligada no Deckard (ex.: Microsoft 365 reaberto
+  pela sincronização depois do "Desligar")? → A: Não é oferecido; pedido fora da interface é
+  recusado. Para abrir um novo desligamento, o Admin reativa a pessoa antes (FR-027).
+- Q: Desativar um sistema com acessos abertos os encerra em massa (conflito com a constitution V)?
+  → A: Não. A desativação é recusada enquanto houver acesso aberto e lista os acessos; o Admin
+  revoga cada um antes (FR-002). O motivo "desativação do sistema" deixa de existir.
+- Q: A redução de seat de licença manual por seat vale quando a concessão já foi encerrada antes do
+  "Desligar"? → A: Sim. É uma operação em dois passos: a tarefa "reduzir seat" avisa o Admin de
+  quais seats remover; ele os remove no portal do fornecedor e marca a tarefa como executada; o
+  "Desligar" então reduz a quantidade no Deckard, qualquer que seja a situação da concessão. Licença
+  do Entra ID: a quantidade vem da sincronização; pacote e custo fixo: não há tarefa de seat
+  (FR-022a).
+
 ## Relação com as features 001 e 003
 
 Esta feature usa as pessoas, os ativos e a sincronização da
@@ -88,9 +103,10 @@ deles e conferir a tela da pessoa e o histórico.
 4. **Given** um acesso aberto, **When** o Admin o revoga com data e motivo, **Then** ele continua
    na tela da pessoa como acesso passado, com período e motivo, e a pessoa pode receber um novo
    acesso ao mesmo sistema.
-5. **Given** um sistema com acessos abertos, **When** o Admin desativa o sistema, **Then** os
-   acessos abertos são encerrados com motivo "desativação do sistema" e o sistema deixa de aceitar
-   novos acessos.
+5. **Given** um sistema com acessos abertos, **When** o Admin tenta desativar o sistema, **Then** a
+   desativação é recusada, nada é alterado e o sistema lista os acessos abertos (pessoa e conta) a
+   revogar antes; **And Given** o sistema sem acessos abertos, **When** o Admin o desativa, **Then**
+   ele deixa de aceitar novos acessos.
 
 ---
 
@@ -225,6 +241,9 @@ outra pessoa, reabilitá-la no Entra ID, sincronizar, conferir que continua desl
 - Licença manual por seat com quantidade já reduzida pelo Admin antes do "Desligar" e tarefa
   marcada "executada": a quantidade cai mais 1. Para evitar isso, o Admin não edita a quantidade
   antes da conclusão; o checklist avisa disso na tarefa de reduzir seat.
+- Licença manual por seat cuja concessão o Admin encerrou à mão antes do "Desligar", com a tarefa
+  "reduzir seat" marcada "executada": a quantidade cai 1 na conclusão, como se a concessão tivesse
+  sido encerrada por ela (FR-022a).
 - Pessoa titular de licença desativada: não gera tarefa de transferência; só licenças ativas geram.
 - Tarefa de transferência marcada "executada": o sistema não confere se o titular mudou; a marcação
   é o registro de que alguém a executou. Marcada "não se aplica" (ex.: licença será cancelada), a
@@ -232,11 +251,15 @@ outra pessoa, reabilitá-la no Entra ID, sincronizar, conferir que continua desl
 - Nova concessão, entrega ou acesso à pessoa durante o desligamento aberto: aceita (a pessoa ainda
   não saiu); gera item sem tarefa, que bloqueia "Desligar" até "Atualizar checklist".
 - Entrega de ativo, concessão de licença ou acesso a pessoa desligada: recusados com mensagem.
+- Abertura de desligamento para pessoa já desligada (ex.: com Microsoft 365 reaberto pela
+  sincronização): recusada; o Admin reativa a pessoa antes de abrir um novo desligamento.
 - Acesso a pessoa desabilitada no Entra ID: aceito (sinalizar, não bloquear).
 - Acesso a sistema desativado ou a pessoa manual desativada: recusado.
-- Sistema desativado durante um desligamento aberto: o acesso é encerrado com motivo "desativação
-  do sistema"; a tarefa continua e precisa ser marcada (ex.: "não se aplica — sistema
-  descontinuado").
+- Desativação de sistema com acesso aberto de pessoa em desligamento aberto: recusada como qualquer
+  outra (FR-002); o Admin revoga o acesso antes, e a tarefa "revogar o acesso" continua exigindo
+  marcação.
+- Registro de período passado de ativo (001, vínculo retroativo) para pessoa desligada: aceito; é
+  histórico, não item concedido, e não é alcançado pela recusa de FR-030.
 - Duas pessoas tentando abrir desligamento para a mesma pessoa ao mesmo tempo: só um desligamento
   aberto resulta.
 - Tentativa de marcar, atualizar, concluir ou cancelar um desligamento já concluído ou cancelado:
@@ -256,9 +279,10 @@ outra pessoa, reabilitá-la no Entra ID, sincronizar, conferir que continua desl
 - **FR-001**: O Admin MUST poder cadastrar, editar e desativar sistemas de acesso, com nome
   (obrigatório e único entre os sistemas), descrição e observações. Sistemas MUST NOT ser
   excluídos.
-- **FR-002**: Desativar um sistema MUST encerrar, na mesma operação, os acessos abertos dele, com
-  motivo "desativação do sistema". Sistema desativado MUST NOT receber novos acessos e MUST poder
-  ser reativado, sem reabrir acessos.
+- **FR-002**: Desativar um sistema com acessos abertos MUST ser recusado, inclusive fora da
+  interface, com a lista desses acessos (pessoa e conta); o Deckard MUST NOT encerrar acessos em
+  massa na desativação (constitution V). Sistema desativado MUST NOT receber novos acessos e MUST
+  poder ser reativado.
 
 **Acessos**
 
@@ -268,13 +292,13 @@ outra pessoa, reabilitá-la no Entra ID, sincronizar, conferir que continua desl
 - **FR-004**: Uma pessoa MUST ter no máximo um acesso aberto por sistema, inclusive fora da
   interface, e acessos da mesma pessoa ao mesmo sistema MUST NOT ter períodos sobrepostos.
 - **FR-005**: O Admin MUST poder revogar um acesso aberto com data de fim (não anterior ao início,
-  não futura) e motivo. Os motivos MUST incluir: revogação, desligamento, desativação do sistema e
-  correção.
+  não futura) e motivo. Os motivos MUST ser: revogação, desligamento e correção.
 - **FR-006**: Acessos MUST NOT ser apagados nem ter a data de início alterada. Cada acesso MUST
   registrar autor e momento da concessão e da revogação. Acesso revogado como "correção" MUST
   permanecer no histórico, identificado como correção, e MUST NOT aparecer como uso real.
 - **FR-007**: Concessão de acesso MUST ser recusada para sistema desativado, pessoa manual
-  desativada e pessoa desligada no Deckard, e MUST ser aceita para pessoa desabilitada no Entra ID.
+  desativada e pessoa desligada no Deckard (esta última, regra geral de FR-030), e MUST ser aceita
+  para pessoa desabilitada no Entra ID.
 - **FR-008**: A tela da pessoa MUST exibir os acessos dela, abertos e passados, com sistema, conta,
   período e motivo. O catálogo MUST exibir, para cada sistema, quantos acessos abertos ele tem e
   quem os tem.
@@ -283,7 +307,9 @@ outra pessoa, reabilitá-la no Entra ID, sincronizar, conferir que continua desl
 
 - **FR-009**: Na tela da pessoa, "Ver tarefas" MUST abrir um desligamento quando a pessoa não tem
   desligamento aberto, ou mostrar o aberto quando ela tem. Uma pessoa MUST ter no máximo um
-  desligamento aberto, inclusive fora da interface e sob pedidos simultâneos.
+  desligamento aberto, inclusive fora da interface e sob pedidos simultâneos. Para pessoa
+  desligada no Deckard, "Ver tarefas" MUST NOT ser oferecido e a abertura de desligamento MUST ser
+  recusada, inclusive fora da interface, com mensagem indicando reativar a pessoa antes (FR-027).
 - **FR-010**: Ao abrir o desligamento, o sistema MUST gerar uma tarefa para cada item concedido à
   pessoa naquele momento:
   - "Recolher o ativo" para cada vínculo de ativo aberto, com etiqueta, tipo e modelo;
@@ -337,9 +363,11 @@ outra pessoa, reabilitá-la no Entra ID, sincronizar, conferir que continua desl
   - marcar o desligamento como concluído, com autor e momento.
 - **FR-022**: Licenças liberadas pela conclusão MUST voltar a contar como disponíveis, inclusive as
   de pacote; nenhuma licença MUST ser desativada pela conclusão.
-- **FR-022a**: Para cada concessão encerrada pela conclusão de licença por seat cadastrada
-  manualmente, cuja tarefa "reduzir seat" foi marcada como executada, a conclusão MUST reduzir em 1
-  a quantidade da licença. Com "não se aplica", a quantidade MUST NOT mudar. A quantidade de
+- **FR-022a**: Para cada tarefa "reduzir seat" do desligamento marcada como executada, de licença
+  por seat cadastrada manualmente, a conclusão MUST reduzir em 1 a quantidade da licença (nunca
+  abaixo de 0), **mesmo que a concessão já tenha sido encerrada antes da conclusão**: o que dispara
+  a redução é a marcação da tarefa, não o encerramento da concessão. Com "não se aplica", a
+  quantidade MUST NOT mudar. A quantidade de
   licença vinda do Entra ID MUST NOT ser alterada pela conclusão; ela continua vindo da
   sincronização.
 - **FR-022b**: O Deckard MUST NUNCA alterar nada fora do próprio registro: nenhuma remoção em Entra

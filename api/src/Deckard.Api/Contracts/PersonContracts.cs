@@ -12,7 +12,9 @@ public sealed record PersonListItem(
     string? Department,
     bool? AccountEnabled,
     bool IsActive,
-    int OpenAssetCount);
+    int OpenAssetCount,
+    DateOnly? OffboardedOn,
+    bool HasOpenOffboarding);
 
 public sealed record PersonDetail(
     long Id,
@@ -28,7 +30,10 @@ public sealed record PersonDetail(
     string? Notes,
     Guid? EntraObjectId,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    DateOnly? OffboardedOn,
+    bool HasOpenOffboarding,
+    long? OpenOffboardingId);
 
 public sealed record PreviousHolder(long PersonId, string DisplayName, DateOnly StartDate, DateOnly EndDate);
 

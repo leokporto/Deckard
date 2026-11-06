@@ -158,6 +158,50 @@ public sealed class TestData(string connectionString)
             });
     }
 
+    public async Task<long> AccessSystemAsync(string name, bool isActive = true)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        return await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO access_system (name, is_active, created_at, updated_at)
+            OUTPUT INSERTED.id
+            VALUES (@Name, @IsActive, @Now, @Now)
+            """,
+            new { Name = name, IsActive = isActive, Now });
+    }
+
+    public async Task<long> AccessGrantAsync(long systemId, long personId, string account, DateOnly? start = null)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        return await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO access_grant (system_id, person_id, account, start_date, created_by, created_at)
+            OUTPUT INSERTED.id
+            VALUES (@SystemId, @PersonId, @Account, @Start, N'seed@spin', @Now)
+            """,
+            new
+            {
+                SystemId = systemId,
+                PersonId = personId,
+                Account = account,
+                Start = (start ?? new DateOnly(2026, 1, 15)).ToDateTime(TimeOnly.MinValue),
+                Now,
+            });
+    }
+
+    /// <summary>Marks an existing person as offboarded: a completed, not reinstated offboarding (research R2).</summary>
+    public async Task<long> OffboardedPersonAsync(long personId, DateOnly effectiveDate)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        return await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO offboarding (person_id, status, effective_date, opened_by, opened_at, checklist_generated_at, closed_by, closed_at)
+            OUTPUT INSERTED.id
+            VALUES (@PersonId, 'completed', @EffectiveDate, N'seed@spin', @Now, @Now, N'seed@spin', @Now)
+            """,
+            new { PersonId = personId, EffectiveDate = effectiveDate.ToDateTime(TimeOnly.MinValue), Now });
+    }
+
     public async Task<T> ScalarAsync<T>(string sql, object? parameters = null)
     {
         await using var connection = new SqlConnection(connectionString);

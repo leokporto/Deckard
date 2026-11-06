@@ -12,12 +12,16 @@ export interface PersonListItem {
   accountEnabled: boolean | null
   isActive: boolean
   openAssetCount: number
+  /** Effective date when the person is offboarded in Deckard (FR-031); independent of the Entra account. */
+  offboardedOn: string | null
+  hasOpenOffboarding: boolean
 }
 
 export interface PersonDetail extends PersonListItem {
   phone: string | null
   notes: string | null
   entraObjectId: string | null
+  openOffboardingId: number | null
   createdAt: string
   updatedAt: string
 }

@@ -7,16 +7,17 @@ namespace Deckard.Core.Licenses;
 public sealed record LicenseState(LicenseKind Kind, LicenseMetric? Metric, LicenseSource Source, bool IsActive);
 
 /// <summary>What a grant needs to know about its target: a person or an asset, never both.</summary>
-public sealed record GrantTargetState(PersonSource? PersonSource, bool PersonIsActive, AssetStatus? AssetStatus)
+public sealed record GrantTargetState(PersonSource? PersonSource, bool PersonIsActive, AssetStatus? AssetStatus, bool PersonIsOffboarded = false)
 {
     public bool IsPerson => PersonSource is not null;
 
     /// <summary>
     /// An Entra person disabled in the tenant still receives grants (flag, not block; the warning
-    /// belongs to feature 005), so only the Deckard activation of a manual person matters.
+    /// belongs to feature 005), so only the Deckard activation of a manual person matters, plus being
+    /// offboarded in Deckard (feature 004, FR-030).
     /// </summary>
-    public static GrantTargetState Person(PersonSource source, bool isActive) =>
-        new(source, isActive, null);
+    public static GrantTargetState Person(PersonSource source, bool isActive, bool isOffboarded = false) =>
+        new(source, isActive, null, isOffboarded);
 
     public static GrantTargetState Asset(AssetStatus status) => new(null, false, status);
 }
@@ -36,6 +37,7 @@ public static class LicenseRules
     public const string EntraManagedBySync = "Licenças do Entra ID são atualizadas só pela sincronização.";
     public const string AssetRetiredOrLost = "Ativo desativado ou perdido não pode receber licenças.";
     public const string InactivePerson = "Pessoa desativada não pode receber licenças.";
+    public const string OffboardedPerson = "Pessoa desligada não pode receber licenças. Reative-a antes.";
     public const string UnitsRequired = "Informe a quantidade de cores (maior que zero) para licença por core.";
     public const string UnitsNotAllowed = "Quantidade de cores só se aplica a licença por core.";
     public const string OemBound = "Esta licença OEM pertence a outro ativo.";
@@ -59,7 +61,8 @@ public static class LicenseRules
 
         if (target.IsPerson)
         {
-            return target.PersonSource == PersonSource.Manual && !target.PersonIsActive ? InactivePerson : null;
+            if (target.PersonSource == PersonSource.Manual && !target.PersonIsActive) return InactivePerson;
+            return target.PersonIsOffboarded ? OffboardedPerson : null;
         }
 
         return target.AssetStatus is AssetStatus.Retired or AssetStatus.Lost ? AssetRetiredOrLost : null;

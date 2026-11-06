@@ -34,22 +34,25 @@ public static class AssetRules
     public const string InStockOnlyFromRepairRetiredLost = "Só ativos em reparo, desativados ou perdidos voltam para a reserva por mudança de estado.";
     public const string InvalidReturnStatus = "Na devolução, o estado deve ser em reserva, em reparo, desativado ou perdido.";
     public const string NotAssignable = "Só ativos em reserva ou em reparo podem ser entregues.";
+    public const string OffboardedPerson = "Pessoa desligada não pode receber ativos. Reative-a antes.";
 
-    public static AssetDecision Assign(AssetStatus status, long? holderId, bool personIsActive)
+    public static AssetDecision Assign(AssetStatus status, long? holderId, bool personIsActive, bool personIsOffboarded = false)
     {
         if (status is AssetStatus.Retired or AssetStatus.Lost) return AssetDecision.Refuse(RetiredOrLost);
         if (holderId is not null) return AssetDecision.Refuse(AlreadyHeld);
         if (status is not (AssetStatus.InStock or AssetStatus.InRepair)) return AssetDecision.Refuse(NotAssignable);
         if (!personIsActive) return AssetDecision.Refuse(InactivePerson);
+        if (personIsOffboarded) return AssetDecision.Refuse(OffboardedPerson);
         return AssetDecision.Allow(AssetStatus.InUse, opens: true);
     }
 
     /// <summary>A transfer keeps the status: an asset in repair stays in repair with the new holder.</summary>
-    public static AssetDecision Transfer(AssetStatus status, long? holderId, long targetPersonId, bool personIsActive)
+    public static AssetDecision Transfer(AssetStatus status, long? holderId, long targetPersonId, bool personIsActive, bool personIsOffboarded = false)
     {
         if (holderId is null) return AssetDecision.Refuse(NoHolder);
         if (holderId == targetPersonId) return AssetDecision.Refuse(SameHolder);
         if (!personIsActive) return AssetDecision.Refuse(InactivePerson);
+        if (personIsOffboarded) return AssetDecision.Refuse(OffboardedPerson);
         return AssetDecision.Allow(status, AssignmentEndReason.Transfer, opens: true);
     }
 

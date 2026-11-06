@@ -3,7 +3,7 @@ using Deckard.Infrastructure.Data;
 namespace Deckard.Api.Errors;
 
 /// <summary>
-/// pt-BR messages for database index/constraint violations, keyed by the names in 0001_initial_schema.sql and 0002_licenses.sql.
+/// pt-BR messages for database index/constraint violations, keyed by the names in the migration scripts (0001–0003).
 /// </summary>
 public static class ConstraintMessages
 {
@@ -58,6 +58,23 @@ public static class ConstraintMessages
         ["fk_license_grant_license"] = "A licença informada não existe.",
         ["fk_license_grant_person"] = "A pessoa informada não existe.",
         ["fk_license_grant_asset"] = "O ativo informado não existe.",
+        ["ux_access_system_name_key"] = "Já existe um sistema com este nome.",
+        ["ck_access_system_name"] = "O nome deve ter entre 1 e 200 caracteres.",
+        ["ux_access_grant_open"] = "Esta pessoa já tem acesso aberto a este sistema.",
+        ["ck_access_grant_account"] = "A conta deve ter entre 1 e 200 caracteres.",
+        ["ck_access_grant_end"] = "Encerramento de acesso incompleto.",
+        ["ck_access_grant_dates"] = "A data de fim não pode ser anterior à data de início.",
+        ["ck_access_grant_end_reason"] = "Motivo de encerramento inválido.",
+        ["ck_access_grant_correction_note"] = "A correção exige uma observação.",
+        ["fk_access_grant_system"] = "O sistema informado não existe.",
+        ["fk_access_grant_person"] = "A pessoa informada não existe.",
+        ["ux_offboarding_open"] = "Esta pessoa já tem um desligamento aberto.",
+        ["ux_offboarding_offboarded"] = "Esta pessoa já está desligada. Reative-a antes.",
+        ["ck_offboarding_task_justification"] = "Informe a justificativa para \"não se aplica\".",
+        ["ux_offboarding_task_asset_assignment"] = "Este item já tem tarefa no checklist.",
+        ["ux_offboarding_task_license_grant"] = "Este item já tem tarefa no checklist.",
+        ["ux_offboarding_task_access_grant"] = "Este item já tem tarefa no checklist.",
+        ["ux_offboarding_task_license"] = "Este item já tem tarefa no checklist.",
     };
 
     public static string For(string message)

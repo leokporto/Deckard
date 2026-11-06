@@ -8,4 +8,5 @@ public enum AssignmentEndReason
     Loss,
     Correction,
     Retroactive,
+    Offboarding,
 }

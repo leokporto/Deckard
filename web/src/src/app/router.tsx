@@ -5,8 +5,11 @@ import { AssetDetailPage } from '@/features/assets/AssetDetailPage'
 import { AssetListPage } from '@/features/assets/AssetListPage'
 import { PeopleListPage } from '@/features/people/PeopleListPage'
 import { PersonDetailPage } from '@/features/people/PersonDetailPage'
+import { OffboardingPage } from '@/features/offboarding/OffboardingPage'
 import { LicenseDetailPage } from '@/features/licenses/LicenseDetailPage'
 import { LicenseListPage } from '@/features/licenses/LicenseListPage'
+import { SystemDetailPage } from '@/features/systems/SystemDetailPage'
+import { SystemListPage } from '@/features/systems/SystemListPage'
 
 export const router = createBrowserRouter([
   { path: '/sem-acesso', element: <NoAccessRoute /> },
@@ -18,8 +21,11 @@ export const router = createBrowserRouter([
       { path: 'ativos/:id', element: <AssetDetailPage /> },
       { path: 'pessoas', element: <PeopleListPage /> },
       { path: 'pessoas/:id', element: <PersonDetailPage /> },
+      { path: 'pessoas/:id/desligamento', element: <OffboardingPage /> },
       { path: 'licencas', element: <LicenseListPage /> },
       { path: 'licencas/:id', element: <LicenseDetailPage /> },
+      { path: 'sistemas', element: <SystemListPage /> },
+      { path: 'sistemas/:id', element: <SystemDetailPage /> },
     ],
   },
 ])

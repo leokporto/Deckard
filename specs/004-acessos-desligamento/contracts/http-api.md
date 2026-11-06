@@ -14,7 +14,7 @@ enums snake_case ([data-model.md](../data-model.md)), `Reader` = Admin ou Viewer
 | `GET /api/access-systems/{id}` | Reader | `Ok<AccessSystemDetail>`, `NotFound<ProblemDetails>` |
 | `POST /api/access-systems` | Admin | `Created<AccessSystemDetail>`, `ValidationProblem`, `Conflict<ProblemDetails>` |
 | `PUT /api/access-systems/{id}` | Admin | `Ok<AccessSystemDetail>`, `NotFound<ProblemDetails>`, `ValidationProblem`, `Conflict<ProblemDetails>` |
-| `POST /api/access-systems/{id}/deactivate` | Admin | `Ok<AccessSystemDetail>`, `NotFound<ProblemDetails>` |
+| `POST /api/access-systems/{id}/deactivate` | Admin | `Ok<AccessSystemDetail>`, `NotFound<ProblemDetails>`, `Conflict<ProblemDetails>` |
 | `POST /api/access-systems/{id}/reactivate` | Admin | `Ok<AccessSystemDetail>`, `NotFound<ProblemDetails>` |
 
 ```text
@@ -25,8 +25,9 @@ SystemRequest        { name, description?, notes? }
 
 - 400: nome 1–200; descrição até 500.
 - 409: nome já usado (`name_key`).
-- Desativar encerra os acessos abertos com `system_deactivated` na mesma transação (FR-002).
-  Reativar não reabre nada. Desativar sistema já desativado (ou reativar ativo) é idempotente.
+- Desativar com acesso aberto → 409 e nada é alterado (FR-002); o `ProblemDetails` traz a extensão
+  `openGrants: AccessGrant[]` com pessoa e conta de cada acesso a revogar antes. Desativar sistema
+  já desativado (ou reativar ativo) é idempotente.
 
 ## Acessos
 
