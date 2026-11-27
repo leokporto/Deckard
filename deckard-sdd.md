@@ -242,8 +242,9 @@ Desligamento — o problema: quando alguém sai, coisas ficam para trás (notebo
 recolhido, acesso não removido, seat pago no mês seguinte, servidores de teste sem titular).
 
 Fluxo:
-1. Na tela da pessoa, o botão "Ver tarefas" abre um desligamento e gera um checklist a partir
-   de tudo o que está concedido a ela. Nada é revogado neste momento. Itens gerados:
+1. Na tela da pessoa, o Admin clica em "Iniciar desligamento", que abre um desligamento e gera
+   um checklist a partir de tudo o que está concedido a ela; enquanto ele está aberto, "Ver
+   tarefas" leva ao checklist. Nada é revogado neste momento. Itens gerados:
    - recolher cada ativo;
    - remover cada licença;
    - para licença cobrada por seat, também reduzir o seat no portal do fornecedor até a

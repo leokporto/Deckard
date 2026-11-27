@@ -145,7 +145,7 @@ Authorization: Bearer {{token}}
 
 ###
 
-# "Ver tarefas": 201 when opened now, 200 when already open, 409 when the person is offboarded.
+# "Iniciar desligamento": 201 when opened now, 200 when already open, 409 when the person is offboarded.
 POST {{Deckard.Api_HostAddress}}/api/persons/1/offboardings
 Authorization: Bearer {{token}}
 

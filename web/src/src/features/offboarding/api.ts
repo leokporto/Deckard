@@ -83,7 +83,7 @@ function useInvalidateOffboardings() {
     ])
 }
 
-/** "Ver tarefas": opens the offboarding (or returns the open one) without changing any link. */
+/** "Iniciar desligamento": opens the offboarding (or returns the open one) without changing any link. */
 export function useOpenOffboarding() {
   const invalidate = useInvalidateOffboardings()
   return useMutation({

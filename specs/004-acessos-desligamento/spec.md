@@ -57,6 +57,13 @@ dados reais ficam para a 006."
   do Entra ID: a quantidade vem da sincronização; pacote e custo fixo: não há tarefa de seat
   (FR-022a).
 
+### Session 2026-11-27
+
+- Q: O que abre o desligamento: ver as tarefas ou uma ação própria? → A: Uma ação explícita do
+  Admin, "Iniciar desligamento", com confirmação. "Ver tarefas" só existe enquanto há desligamento
+  aberto e apenas mostra o checklist, até o desligamento ser concluído ou cancelado; ver nunca abre
+  nada (FR-009).
+
 ## Relação com as features 001 e 003
 
 Esta feature usa as pessoas, os ativos e a sincronização da
@@ -72,7 +79,7 @@ features é revogada:
 | Concessões vindas do Entra ID somente leitura (003 FR-030) | Exceção única: o "Desligar" encerra também essas concessões, com motivo "desligamento" (FR-021) |
 | Quantidade de licença manual editada pelo Admin (003) | O "Desligar" reduz em 1 a quantidade de licença manual por seat cujo seat foi removido (FR-022a) |
 | Sincronização com o Entra ID (001 FR-005; 003 FR-027 a FR-032) | Nunca desfaz um desligamento; encerrar Microsoft 365 durante o desligamento não resolve a tarefa (FR-028, FR-029) |
-| Tela da pessoa (001 FR-029, FR-030; 003 FR-036) | Mostra os acessos a sistemas, o botão "Ver tarefas", o desligamento aberto e os passados, e a situação "desligada" (FR-008, FR-031) |
+| Tela da pessoa (001 FR-029, FR-030; 003 FR-036) | Mostra os acessos a sistemas, o botão "Iniciar desligamento", o "Ver tarefas" do desligamento aberto e os passados, e a situação "desligada" (FR-008, FR-031) |
 | Lista de pessoas (001 FR-031) | Filtro e indicação de pessoa desligada (FR-032) |
 
 ## User Scenarios & Testing *(mandatory)*
@@ -112,31 +119,34 @@ deles e conferir a tela da pessoa e o histórico.
 
 ### User Story 2 - Conduzir o desligamento por um checklist (Priority: P1)
 
-Quando alguém vai sair, o Admin abre a tela da pessoa e clica em "Ver tarefas". O sistema abre um
-desligamento e gera um checklist com tudo o que está concedido a ela: cada ativo a recolher, cada
+Quando alguém vai sair, o Admin abre a tela da pessoa e clica em "Iniciar desligamento". O sistema
+abre um desligamento e gera um checklist com tudo o que está concedido a ela: cada ativo a recolher, cada
 licença a remover (e, para licença cobrada por seat, a redução do seat no portal do fornecedor até
 a próxima cobrança), cada acesso a revogar e cada licença da qual ela é titular, cuja titularidade
 precisa ser transferida. Nada é revogado neste momento. O Admin executa as tarefas fora do sistema
-e marca cada uma como "executada" ou "não se aplica", com justificativa neste caso.
+e marca cada uma como "executada" ou "não se aplica", com justificativa neste caso. Enquanto o
+desligamento está aberto, "Ver tarefas" na tela da pessoa leva ao checklist para conferir o que já
+foi feito.
 
 **Why this priority**: é o problema que motiva a feature: notebook não recolhido, acesso não
 removido, seat pago no mês seguinte, servidor de teste sem titular.
 
 **Independent Test**: com uma pessoa que tem um notebook, uma licença por seat, uma licença de
-pacote, um acesso ao ERP e uma licença da qual é titular, clicar em "Ver tarefas" e conferir que o
+pacote, um acesso ao ERP e uma licença da qual é titular, clicar em "Iniciar desligamento" e conferir que o
 checklist tem as seis tarefas esperadas e que nenhum vínculo mudou; marcar tarefas e conferir
 autor e momento.
 
 **Acceptance Scenarios**:
 
 1. **Given** a pessoa descrita no teste independente, sem desligamento aberto, **When** o Admin
-   clica em "Ver tarefas", **Then** um desligamento é aberto com as tarefas: recolher o notebook
+   clica em "Iniciar desligamento" e confirma, **Then** um desligamento é aberto com as tarefas: recolher o notebook
    (com a etiqueta), remover a licença por seat, reduzir o seat no portal do fornecedor até a
    próxima data de cobrança da licença, remover a licença de pacote, revogar o acesso ao ERP (com a
    conta) e transferir a titularidade da licença da qual é titular; e todos os vínculos da pessoa
    continuam abertos.
-2. **Given** uma pessoa com desligamento aberto, **When** o Admin clica em "Ver tarefas", **Then**
-   o sistema mostra o desligamento existente; nenhum segundo desligamento é aberto.
+2. **Given** uma pessoa com desligamento aberto, **When** o usuário abre a tela da pessoa,
+   **Then** "Iniciar desligamento" não é oferecido e "Ver tarefas" mostra o desligamento existente;
+   nenhum segundo desligamento é aberto, nem por pedido fora da interface.
 3. **Given** uma tarefa pendente, **When** o Admin a marca como "executada", **Then** ela aparece
    resolvida com o nome de quem marcou e o momento.
 4. **Given** uma tarefa pendente, **When** o Admin a marca como "não se aplica" sem justificativa,
@@ -205,8 +215,8 @@ outra pessoa, reabilitá-la no Entra ID, sincronizar, conferir que continua desl
 1. **Given** um desligamento aberto com tarefas resolvidas, **When** o Admin o cancela, **Then** o
    desligamento passa a cancelado, com autor e momento, os vínculos da pessoa permanecem como
    estavam e o checklist continua visível no histórico de desligamentos da pessoa.
-2. **Given** uma pessoa com desligamento cancelado, **When** o Admin clica em "Ver tarefas" de
-   novo, **Then** um novo desligamento é aberto com checklist gerado a partir do que está concedido
+2. **Given** uma pessoa com desligamento cancelado, **When** o Admin clica em "Iniciar desligamento"
+   de novo, **Then** um novo desligamento é aberto com checklist gerado a partir do que está concedido
    naquele momento.
 3. **Given** uma pessoa desligada no Deckard e desabilitada no Entra ID, **When** a conta é
    reabilitada no Entra ID e a sincronização roda, **Then** a pessoa aparece habilitada no Entra e
@@ -305,11 +315,15 @@ outra pessoa, reabilitá-la no Entra ID, sincronizar, conferir que continua desl
 
 **Abertura do desligamento e checklist**
 
-- **FR-009**: Na tela da pessoa, "Ver tarefas" MUST abrir um desligamento quando a pessoa não tem
-  desligamento aberto, ou mostrar o aberto quando ela tem. Uma pessoa MUST ter no máximo um
-  desligamento aberto, inclusive fora da interface e sob pedidos simultâneos. Para pessoa
-  desligada no Deckard, "Ver tarefas" MUST NOT ser oferecido e a abertura de desligamento MUST ser
-  recusada, inclusive fora da interface, com mensagem indicando reativar a pessoa antes (FR-027).
+- **FR-009**: Na tela da pessoa sem desligamento aberto, o Admin MUST abrir o desligamento por uma
+  ação explícita, "Iniciar desligamento", com confirmação. Com desligamento aberto, "Iniciar
+  desligamento" MUST NOT ser oferecido e "Ver tarefas" MUST levar ao checklist, para Admin e Viewer,
+  até o desligamento ser concluído ou cancelado; ver o checklist MUST NOT abrir desligamento. Uma
+  pessoa MUST ter no máximo um desligamento aberto, inclusive fora da interface e sob pedidos
+  simultâneos (o pedido de abertura com um desligamento aberto devolve o existente). Para pessoa
+  desligada no Deckard, nem "Iniciar desligamento" nem "Ver tarefas" MUST ser oferecidos e a
+  abertura de desligamento MUST ser recusada, inclusive fora da interface, com mensagem indicando
+  reativar a pessoa antes (FR-027).
 - **FR-010**: Ao abrir o desligamento, o sistema MUST gerar uma tarefa para cada item concedido à
   pessoa naquele momento:
   - "Recolher o ativo" para cada vínculo de ativo aberto, com etiqueta, tipo e modelo;

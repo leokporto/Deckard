@@ -69,7 +69,7 @@ public static class PersonEndpoints
         return offboardings is null ? NotFound() : TypedResults.Ok(offboardings.Select(OffboardingMapping.ToSummary).ToArray());
     }
 
-    /// <summary>"Ver tarefas": opens the offboarding and generates the checklist, or returns the open one (FR-009).</summary>
+    /// <summary>"Iniciar desligamento": opens the offboarding and generates the checklist, or returns the open one (FR-009).</summary>
     private static async Task<Results<Created<OffboardingDetail>, Ok<OffboardingDetail>, NotFound<ProblemDetails>, Conflict<ProblemDetails>>> OpenOffboardingAsync(
         long id, Offboardings writes, OffboardingStore store, CurrentUser user, CancellationToken ct)
     {

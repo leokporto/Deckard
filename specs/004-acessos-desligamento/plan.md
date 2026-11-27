@@ -7,7 +7,7 @@
 ## Summary
 
 Catálogo de sistemas e registro dos acessos de cada pessoa (append-only, um aberto por pessoa e
-sistema), e o desligamento conduzido por checklist: "Ver tarefas" abre o desligamento e gera uma
+sistema), e o desligamento conduzido por checklist: "Iniciar desligamento" abre o desligamento e gera uma
 tarefa por item concedido à pessoa (ativo, licença, seat, acesso, titularidade) sem revogar nada; o
 Admin marca cada tarefa como executada ou "não se aplica", com justificativa; "Desligar" só passa com
 tudo resolvido e nenhum item sem tarefa e, numa transação, encerra tudo com motivo "desligamento",
@@ -161,7 +161,7 @@ web/src/src/
 ├── lib/format.ts                                 # rótulos pt-BR dos enums novos
 ├── features/systems/                             # novo: SystemListPage, SystemDetailPage, SystemForm, AccessDialogs, api.ts, testes
 ├── features/offboarding/                         # novo: OffboardingPage, ResolveTaskDialog, CompleteDialog, api.ts, testes
-└── features/people/                              # PersonAccessSection, "Ver tarefas", selo e reativação, filtro na lista
+└── features/people/                              # PersonAccessSection, "Iniciar desligamento"/"Ver tarefas", selo e reativação, filtro na lista
 ```
 
 **Structure Decision**: mesma estrutura da 001 e da 003, sem projeto novo. Regras puras em

@@ -48,18 +48,18 @@ Como Admin, preparar uma pessoa de teste **P** com:
 |---|---|---|
 | 1 | Conceder a P um segundo acesso ao ERP | Recusado: já existe acesso aberto (FR-004) |
 | 2 | Revogar o acesso à VPN | Aparece em "acessos passados" com período e motivo |
-| 3 | Na tela de P, **Ver tarefas** | Checklist com 7 tarefas: recolher notebook, recolher desktop, remover Claude, reduzir seat Claude (prazo = próxima cobrança), remover licença de pacote, revogar ERP, transferir titularidade do Visual Studio. Nenhum vínculo mudou |
-| 4 | Ver tarefas de novo | Mesmo desligamento (FR-009) |
+| 3 | Na tela de P, **Iniciar desligamento** e confirmar | Checklist com 7 tarefas: recolher notebook, recolher desktop, remover Claude, reduzir seat Claude (prazo = próxima cobrança), remover licença de pacote, revogar ERP, transferir titularidade do Visual Studio. Nenhum vínculo mudou |
+| 4 | Voltar à tela de P | "Iniciar desligamento" não aparece; **Ver tarefas** mostra o mesmo desligamento (FR-009) |
 | 5 | Marcar "não se aplica" sem justificativa | Recusado (FR-013) |
 | 6 | Como Viewer, abrir o desligamento | Vê o checklist; nenhuma ação disponível |
 | 7 | Resolver todas; conceder a P acesso à VPN de novo; **Desligar** | Recusado; o acesso à VPN aparece como item sem tarefa (FR-019) |
 | 8 | **Atualizar checklist** | Uma tarefa nova; as resolvidas continuam iguais (FR-017) |
 | 9 | Resolver a nova, marcar "reduzir seat" como **executada**; **Desligar** com data de hoje | Notebook em reserva, desktop em reparo sem detentor, ambos com motivo "desligamento"; licenças e acessos encerrados com "desligamento"; Claude com quantidade 4; licença de pacote com disponível +1; P "Desligada em <hoje>" |
 | 10 | Entregar um ativo a P | Recusado: pessoa desligada (FR-030) |
-| 10a | Na tela de P, procurar **Ver tarefas**; pedir `POST /api/persons/{id}/offboardings` por fora | Botão ausente; pedido recusado com 409 "reative-a antes" (FR-009) |
+| 10a | Na tela de P, procurar **Iniciar desligamento** e **Ver tarefas**; pedir `POST /api/persons/{id}/offboardings` por fora | Botões ausentes; pedido recusado com 409 "reative-a antes" (FR-009) |
 | 11 | Sincronizar com o Entra ID | P continua desligada (FR-028) |
 | 12 | **Reativar no Deckard** | P deixa de constar desligada; nada é reaberto (FR-027) |
-| 13 | Em outra pessoa, Ver tarefas → **Cancelar desligamento** | Vínculos inalterados; desligamento cancelado no histórico (FR-025) |
+| 13 | Em outra pessoa, Iniciar desligamento → **Cancelar desligamento** | Vínculos inalterados; desligamento cancelado no histórico (FR-025) |
 | 14 | Desativar o sistema "ERP" com acessos abertos; revogar os acessos; desativar de novo | Primeira tentativa recusada com a lista de pessoas e contas, nada alterado; depois da revogação, o sistema fica desativado e recusa novos acessos (FR-002) |
 
 Se o tenant de dev permitir, repetir com uma pessoa de teste que tenha Microsoft 365: remover o plano

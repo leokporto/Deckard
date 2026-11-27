@@ -25,6 +25,7 @@ export function PersonDetailPage() {
   const reinstate = useReinstatePerson()
   const [editing, setEditing] = useState(false)
   const [reinstating, setReinstating] = useState(false)
+  const [starting, setStarting] = useState(false)
 
   if (person.isPending) return <p className="text-muted-foreground text-sm">Carregando…</p>
   if (person.isError) return <p className="text-sm">Pessoa não encontrada.</p>
@@ -50,10 +51,11 @@ export function PersonDetailPage() {
     }
   }
 
-  // "Ver tarefas" opens the offboarding or shows the open one; nothing is revoked (FR-009, FR-011).
-  async function showTasks() {
+  // "Iniciar desligamento" opens the offboarding and generates the checklist; nothing is revoked (FR-009, FR-011).
+  async function startOffboarding() {
     try {
       await openOffboarding.mutateAsync(p.id)
+      setStarting(false)
       navigate(`/pessoas/${p.id}/desligamento`)
     } catch (error) {
       showApiError(error)
@@ -64,19 +66,19 @@ export function PersonDetailPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-xl font-semibold">{p.displayName}</h1>
-        {p.hasOpenOffboarding && (
-          <Button variant="link" asChild>
-            <Link to={`/pessoas/${p.id}/desligamento`}>Ver desligamento</Link>
+        {/* "Ver tarefas" only shows the open offboarding, to any reader; it never opens one (FR-009). */}
+        {p.hasOpenOffboarding ? (
+          <Button variant="outline" asChild>
+            <Link to={`/pessoas/${p.id}/desligamento`}>Ver tarefas</Link>
           </Button>
-        )}
-        {/* An offboarded person is reinstated before a new offboarding is opened (FR-009). */}
-        {p.offboardedOn === null ? (
+        ) : p.offboardedOn === null ? (
           <RequireAdmin>
-            <Button variant="outline" onClick={showTasks} disabled={openOffboarding.isPending}>
-              Ver tarefas
+            <Button variant="outline" onClick={() => setStarting(true)}>
+              Iniciar desligamento
             </Button>
           </RequireAdmin>
         ) : (
+          // An offboarded person is reinstated before a new offboarding is started (FR-009, FR-027).
           <RequireAdmin>
             <Button variant="outline" onClick={() => setReinstating(true)}>
               Reativar no Deckard
@@ -131,6 +133,18 @@ export function PersonDetailPage() {
       <PersonAccessSection personId={p.id} canGrant={p.offboardedOn === null} />
 
       <PersonOffboardingsSection personId={p.id} />
+
+      <ConfirmDialog
+        open={starting}
+        title="Iniciar desligamento"
+        confirmLabel="Iniciar desligamento"
+        pending={openOffboarding.isPending}
+        onConfirm={startOffboarding}
+        onClose={() => setStarting(false)}
+      >
+        Abre o desligamento e gera o checklist com tudo o que está concedido à pessoa. Nada é revogado agora: os vínculos
+        só são encerrados em &quot;Desligar&quot;.
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={reinstating}

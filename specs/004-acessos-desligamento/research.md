@@ -184,8 +184,9 @@ Decisões técnicas da feature. A base técnica da 001 (com os ajustes de banco 
     checklist", "Desligar", "Cancelar desligamento", histórico), `ResolveTaskDialog`,
     `CompleteDialog` (data efetiva; mostra a lista de pendências do 409) e `api.ts`. Rota
     `/pessoas/:id/desligamento`.
-  - `features/people/`: `PersonAccessSection`, botão "Ver tarefas" (abre o desligamento e navega;
-    oculto para pessoa desligada, que mostra "Reativar no Deckard" no lugar), selo "Desligada em dd/mm/aaaa", ação "Reativar no Deckard" e filtro de situação na lista.
+  - `features/people/`: `PersonAccessSection`, botão "Iniciar desligamento" (Admin, com
+    confirmação; abre o desligamento e navega), link "Ver tarefas" só com desligamento aberto (Admin
+    e Viewer; só navega), ambos ocultos para pessoa desligada, que mostra "Reativar no Deckard" no lugar, selo "Desligada em dd/mm/aaaa", ação "Reativar no Deckard" e filtro de situação na lista.
   - Depois de concluir, a SPA invalida pessoas, ativos, licenças e sistemas.
 - **Rationale**: mesma organização por feature da 001 e da 003; nenhuma dependência nova.
 

@@ -142,11 +142,11 @@ deles e conferir a tela da pessoa e o histórico (quickstart, itens 1, 2 e 14).
 
 ## Phase 4: User Story 2 - Conduzir o desligamento por um checklist (Priority: P1)
 
-**Goal**: "Ver tarefas" abre o desligamento (ou mostra o aberto) e gera o checklist sem alterar
+**Goal**: "Iniciar desligamento" abre o desligamento e gera o checklist ("Ver tarefas" mostra o aberto) sem alterar
 nenhum vínculo; o Admin marca, justifica e reabre tarefas; o Viewer só consulta.
 
 **Independent Test**: pessoa com notebook, licença por seat, licença de pacote, acesso ao ERP e
-titularidade; "Ver tarefas" gera as seis tarefas sem mudar vínculos; marcar e conferir autor e
+titularidade; "Iniciar desligamento" gera as seis tarefas sem mudar vínculos; marcar e conferir autor e
 momento (quickstart, itens 3–6).
 
 ### Tests for User Story 2 ⚠️
@@ -294,6 +294,18 @@ itens 12 e 13).
 - [X] T057 [P] Atualizar `api/src/Deckard.Api/Deckard.Api.http` com exemplos das rotas novas (sistemas, acessos, desligamento, tarefas, conclusão, cancelamento, reativação)
 - [X] T058 Rodar o aceite automatizado (R11): `dotnet test api/Deckard.slnx` e `cd web/src && npm run lint && npx tsc --noEmit -p tsconfig.app.json && npx vitest run && npm run build`, todos verdes
 - [ ] T059 Executar o roteiro manual de `specs/004-acessos-desligamento/quickstart.md` em dev, com as contas Admin, Viewer e sem papel, itens 1–14 (incluindo 10a), e registrar qualquer divergência como tarefa nova antes de concluir. Cronometrar o tempo de uso do sistema do item 3 ao item 9 (sem o tempo das ações fora dele) e registrá-lo; acima de 10 minutos, SC-004 não é atendido e vira tarefa nova
+
+---
+
+## Phase 8: Ajuste pós-quickstart (Session 2026-11-27)
+
+**Goal**: ver as tarefas não abre desligamento. "Iniciar desligamento" é a ação explícita do Admin;
+"Ver tarefas" só leva ao checklist do desligamento aberto (FR-009). A API não muda: o POST de
+abertura continua devolvendo o aberto quando já existe.
+
+- [X] T060 Atualizar spec.md (Clarifications 2026-11-27, US2, US4 cenário 2, FR-009), plan.md, research.md (R10), quickstart.md (itens 3, 4, 10a, 13) e `deckard-sdd.md`, trocando a abertura por "Iniciar desligamento"; ajustar os comentários que citam "Ver tarefas" em `PersonEndpoints.cs`, `Deckard.Api.http`, `OffboardingOpenTests.cs` e `features/offboarding/api.ts`
+- [X] T061 Em `web/src/src/features/people/PersonDetailPage.tsx`: sem desligamento aberto e não desligada, botão "Iniciar desligamento" dentro de `RequireAdmin` com `ConfirmDialog` (chama `useOpenOffboarding` e navega para `/pessoas/:id/desligamento`); com desligamento aberto, link "Ver tarefas" para qualquer leitor, no lugar de "Ver desligamento"; desligada, nenhum dos dois. Testes em `PersonDetailPage.test.tsx` para os três estados e para a confirmação
+- [X] T062 Rodar o aceite automatizado de T058 de novo, todos verdes; T059 passa a seguir o roteiro com o fluxo novo
 
 ---
 
