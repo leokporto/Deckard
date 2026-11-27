@@ -56,6 +56,7 @@ public sealed class SyncRunStore(Db db)
 
     private static readonly string GetSql = string.Format(SelectRun, "") + " WHERE id = @Id";
     private static readonly string LastSql = string.Format(SelectRun, "TOP (1)") + " ORDER BY started_at DESC, id DESC";
+    private static readonly string ListSql = string.Format(SelectRun, "TOP (@Limit)") + " ORDER BY started_at DESC, id DESC";
 
     public Task<SyncRunRow> InsertAsync(NewSyncRun run, CancellationToken cancellationToken) =>
         db.InTransactionAsync(async (connection, transaction, token) =>
@@ -78,6 +79,12 @@ public sealed class SyncRunStore(Db db)
             }, transaction, cancellationToken: token));
             return await connection.QuerySingleAsync<SyncRunRow>(new CommandDefinition(GetSql, new { Id = id }, transaction, cancellationToken: token));
         }, cancellationToken);
+
+    /// <summary>The most recent runs first (FR-006 of feature 005).</summary>
+    public Task<IReadOnlyList<SyncRunRow>> ListAsync(int limit, CancellationToken cancellationToken) =>
+        db.ReadAsync<IReadOnlyList<SyncRunRow>>(async (connection, token) =>
+            (await connection.QueryAsync<SyncRunRow>(new CommandDefinition(ListSql, new { Limit = limit }, cancellationToken: token))).AsList(),
+            cancellationToken);
 
     public Task<SyncRunRow?> GetLastAsync(CancellationToken cancellationToken) =>
         db.ReadAsync((connection, token) =>

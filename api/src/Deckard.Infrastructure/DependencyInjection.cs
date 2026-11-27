@@ -1,5 +1,7 @@
 using Deckard.Infrastructure.Data;
 using Deckard.Infrastructure.Graph;
+using Deckard.Infrastructure.Jobs;
+using Deckard.Infrastructure.Notifications;
 using Deckard.Infrastructure.Options;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,6 +37,16 @@ public static class DependencyInjection
         services.AddSingleton<SyncRunStore>();
         services.AddSingleton<IEntraDirectoryReader, GraphEntraDirectoryReader>();
         services.AddSingleton<EntraSyncService>();
+        services.AddSingleton<AlertStore>();
+        services.AddSingleton<AlertEvaluator>();
+        AlertRules.Register(services);
+
+        services.AddOptions<RoutineOptions>()
+            .BindConfiguration(RoutineOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<DailyRoutine>();
+        services.AddSingleton<IDailyRoutineRunner>(provider => provider.GetRequiredService<DailyRoutine>());
+        services.AddHostedService<DailyRoutineScheduler>();
 
         return services;
     }

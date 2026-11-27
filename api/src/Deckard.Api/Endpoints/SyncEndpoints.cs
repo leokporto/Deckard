@@ -13,7 +13,24 @@ public static class SyncEndpoints
     {
         app.MapPost("/api/sync/entra", RunAsync).RequireAuthorization(Policies.Admin);
         app.MapGet("/api/sync/entra/last", LastAsync).RequireAuthorization(Policies.Reader);
+        app.MapGet("/api/sync/entra/runs", RunsAsync).RequireAuthorization(Policies.Admin);
         return app;
+    }
+
+    /// <summary>History of sync runs, the record of the daily routine (feature 005, FR-006).</summary>
+    private static async Task<Results<Ok<SyncRunResponse[]>, ValidationProblem>> RunsAsync(
+        SyncRunStore runs, CancellationToken ct, int limit = 30)
+    {
+        if (limit is < 1 or > 100)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["limit"] = ["O limite deve estar entre 1 e 100."],
+            });
+        }
+
+        var rows = await runs.ListAsync(limit, ct);
+        return TypedResults.Ok(rows.Select(ToResponse).ToArray());
     }
 
     // A failure is expected on this route (Entra or database unavailable), so the 503 is part of the signature.

@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { RequireAdmin } from '@/features/access/RequireAdmin'
+import { EntityAlerts } from '@/features/alerts/EntityAlerts'
 import { assetStatusLabels, assetTypeLabels, formatDate, serverEnvironmentLabels } from '@/lib/format'
 import { useAsset } from './api'
 import { AssetFormDialog } from './AssetForm'
@@ -44,6 +45,8 @@ export function AssetDetailPage() {
           </Button>
         </RequireAdmin>
       </div>
+
+      <EntityAlerts assetId={a.id} />
 
       <div className="flex flex-wrap gap-2">
         {action('assign', 'Entregar', canAssign(a.status, hasHolder))}

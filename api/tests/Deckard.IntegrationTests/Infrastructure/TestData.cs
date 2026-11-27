@@ -202,6 +202,59 @@ public sealed class TestData(string connectionString)
             new { PersonId = personId, EffectiveDate = effectiveDate.ToDateTime(TimeOnly.MinValue), Now });
     }
 
+    public async Task<long> AlertAsync(
+        string rule,
+        string severity,
+        string dedupKey,
+        string payloadJson = "{}",
+        long? licenseId = null,
+        long? personId = null,
+        long? assetId = null,
+        int? band = null,
+        DateOnly? targetDate = null,
+        DateTimeOffset? openedAt = null,
+        DateTimeOffset? closedAt = null,
+        string? closeReason = null)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        var opened = openedAt ?? Now;
+        return await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO alert ([rule], severity, dedup_key, band, target_date, license_id, person_id, asset_id, payload,
+                               opened_at, last_seen_at, closed_at, close_reason)
+            OUTPUT INSERTED.id
+            VALUES (@Rule, @Severity, @DedupKey, @Band, @TargetDate, @LicenseId, @PersonId, @AssetId, @Payload,
+                    @OpenedAt, @OpenedAt, @ClosedAt, @CloseReason)
+            """,
+            new
+            {
+                Rule = rule,
+                Severity = severity,
+                DedupKey = dedupKey,
+                Band = band,
+                TargetDate = targetDate?.ToDateTime(TimeOnly.MinValue),
+                LicenseId = licenseId,
+                PersonId = personId,
+                AssetId = assetId,
+                Payload = payloadJson,
+                OpenedAt = opened,
+                ClosedAt = closedAt,
+                CloseReason = closeReason,
+            });
+    }
+
+    public async Task<long> SyncRunAsync(string status, DateTimeOffset startedAt, string triggeredBy = "admin@spin", string? error = null)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        return await connection.QuerySingleAsync<long>(
+            """
+            INSERT INTO sync_run (started_at, finished_at, triggered_by, status, error_message)
+            OUTPUT INSERTED.id
+            VALUES (@StartedAt, @StartedAt, @TriggeredBy, @Status, @Error)
+            """,
+            new { StartedAt = startedAt, TriggeredBy = triggeredBy, Status = status, Error = error });
+    }
+
     public async Task<T> ScalarAsync<T>(string sql, object? parameters = null)
     {
         await using var connection = new SqlConnection(connectionString);

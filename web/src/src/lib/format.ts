@@ -183,3 +183,39 @@ const currencyFormat = new Intl.NumberFormat('pt-BR', { style: 'currency', curre
 export function formatCurrency(value: number): string {
   return currencyFormat.format(value)
 }
+
+export type AlertRule =
+  | 'license_end'
+  | 'license_billing'
+  | 'seats_unassigned'
+  | 'over_allocated'
+  | 'holder_inactive'
+  | 'dev_test_in_production'
+  | 'disabled_account_with_items'
+  | 'offboarded_with_items'
+  | 'sync_failed'
+export type AlertSeverity = 'info' | 'warning' | 'critical'
+export type AlertCloseReason = 'resolved' | 'band_changed'
+
+export const alertRuleLabels: Record<AlertRule, string> = {
+  license_end: 'Renovação de validade',
+  license_billing: 'Renovação de cobrança',
+  seats_unassigned: 'Seats sem dono',
+  over_allocated: 'Licença acima da quantidade',
+  holder_inactive: 'Titular inativo',
+  dev_test_in_production: 'Dev/teste em produção',
+  disabled_account_with_items: 'Conta desabilitada com itens',
+  offboarded_with_items: 'Pessoa desligada com itens',
+  sync_failed: 'Falha na sincronização',
+}
+
+export const alertSeverityLabels: Record<AlertSeverity, string> = {
+  info: 'Informativo',
+  warning: 'Atenção',
+  critical: 'Crítico',
+}
+
+export const alertCloseReasonLabels: Record<AlertCloseReason, string> = {
+  resolved: 'Condição resolvida',
+  band_changed: 'Mudança de faixa',
+}

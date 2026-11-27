@@ -1,63 +1,80 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Loader2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { RequireAdmin } from '@/features/access/RequireAdmin'
+import {
+  alertKeys,
+  syncKeys,
+  syncSummary,
+  triggeredByLabel,
+  useLastSync,
+  type RoutineAccepted,
+  type RoutineStatus,
+  type SyncRun,
+} from '@/features/alerts/api'
+import { licenseKeys } from '@/features/licenses/api'
 import { apiFetch } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
 import { showApiError } from '@/lib/forms'
-import { licenseKeys } from '@/features/licenses/api'
 import { personKeys } from './api'
 
-interface SyncRun {
-  id: number
-  startedAt: string
-  finishedAt: string
-  triggeredBy: string
-  status: 'succeeded' | 'failed'
-  createdCount: number
-  updatedCount: number
-  disabledCount: number
-  licensesCreated: number
-  licensesUpdated: number
-  licensesDeactivated: number
-  grantsOpened: number
-  grantsClosed: number
-  errorMessage: string | null
-}
+const pollLimitMs = 2 * 60_000
 
-const lastSyncKey = ['sync-entra', 'last'] as const
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-function summary(run: SyncRun): string {
-  return (
-    `pessoas: ${run.createdCount} criadas, ${run.updatedCount} atualizadas, ${run.disabledCount} desabilitadas; ` +
-    `licenças: ${run.licensesCreated} criadas, ${run.licensesUpdated} atualizadas, ${run.licensesDeactivated} desativadas; ` +
-    `concessões: ${run.grantsOpened} abertas, ${run.grantsClosed} encerradas`
-  )
-}
-
-export function SyncButton() {
+/**
+ * Runs the daily routine (sync, then the risk evaluation) and follows it until the evaluation is done
+ * (research R9). `pollMs` is only shortened by tests.
+ */
+export function SyncButton({ pollMs = 2000 }: { pollMs?: number }) {
   const queryClient = useQueryClient()
-  const last = useQuery({
-    queryKey: lastSyncKey,
-    queryFn: () => apiFetch<{ run: SyncRun | null }>('/api/sync/entra/last'),
-  })
-  const sync = useMutation({
-    mutationFn: () => apiFetch<SyncRun>('/api/sync/entra', { method: 'POST' }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: lastSyncKey }),
-  })
+  const last = useLastSync()
+  const [running, setRunning] = useState(false)
+
+  async function waitForRoutine(): Promise<boolean> {
+    for (let waited = 0; waited < pollLimitMs; waited += pollMs) {
+      await sleep(pollMs)
+      const status = await apiFetch<RoutineStatus>('/api/routine/status')
+      if (!status.running) return true
+    }
+    return false
+  }
 
   async function run() {
+    setRunning(true)
     try {
-      const result = await sync.mutateAsync()
-      toast.success(`Sincronização concluída: ${summary(result)}.`)
-      // The sync also brings the Microsoft 365 licenses and grants (feature 003).
+      const accepted = await apiFetch<RoutineAccepted>('/api/routine/run', { method: 'POST' })
+      toast.info('Rotina iniciada.')
+
+      if (!(await waitForRoutine())) {
+        toast.warning('A rotina ainda está em andamento; os avisos aparecem quando ela terminar.')
+        return
+      }
+
+      const { run: lastRun } = await apiFetch<{ run: SyncRun | null }>('/api/sync/entra/last')
+      queryClient.setQueryData(syncKeys.last, { run: lastRun })
+      // Compared with the server's acceptedAt, never with the browser clock; Date.parse keeps both at
+      // millisecond precision, as the database stores the run.
+      if (lastRun === null || Date.parse(lastRun.startedAt) < Date.parse(accepted.acceptedAt)) {
+        toast.info('Avisos atualizados; a sincronização não rodou porque outra estava em andamento.')
+      } else if (lastRun.status === 'succeeded') {
+        toast.success(`Rotina concluída: ${syncSummary(lastRun)}.`)
+      } else {
+        toast.error('Falha na sincronização; avisos atualizados.')
+      }
+    } catch (error) {
+      showApiError(error)
+    } finally {
+      setRunning(false)
+      // The sync brings people and Microsoft 365 licenses; the evaluation changes the alerts.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: personKeys.all }),
         queryClient.invalidateQueries({ queryKey: licenseKeys.all }),
+        queryClient.invalidateQueries({ queryKey: alertKeys.all }),
+        queryClient.invalidateQueries({ queryKey: syncKeys.runs }),
       ])
-    } catch (error) {
-      showApiError(error)
     }
   }
 
@@ -66,14 +83,14 @@ export function SyncButton() {
     <div className="flex items-center gap-3">
       {lastRun && (
         <span className="text-muted-foreground text-xs">
-          Última sincronização: {formatDateTime(lastRun.finishedAt)} —{' '}
-          {lastRun.status === 'succeeded' ? summary(lastRun) : 'falhou'}
+          Última sincronização ({triggeredByLabel(lastRun.triggeredBy)}): {formatDateTime(lastRun.finishedAt)} —{' '}
+          {lastRun.status === 'succeeded' ? syncSummary(lastRun) : 'falhou'}
         </span>
       )}
       <RequireAdmin>
-        <Button variant="outline" onClick={run} disabled={sync.isPending}>
-          {sync.isPending && <Loader2Icon className="animate-spin" />}
-          Sincronizar com o Entra ID
+        <Button variant="outline" onClick={run} disabled={running}>
+          {running && <Loader2Icon className="animate-spin" />}
+          Executar rotina (sincronizar e avaliar)
         </Button>
       </RequireAdmin>
     </div>

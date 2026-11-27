@@ -33,6 +33,7 @@ public sealed class DeckardApiFactory(string connectionString) : WebApplicationF
         builder.UseSetting("Deckard:Entra:ClientId", "00000000-0000-0000-0000-000000000002");
         builder.UseSetting("Deckard:Entra:ClientSecret", "test-secret");
         builder.UseSetting("Deckard:Entra:Audience", "api://deckard-test");
+        builder.UseSetting("Deckard:Routine:SchedulerEnabled", "false");
 
         builder.ConfigureServices(services =>
         {

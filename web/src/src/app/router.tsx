@@ -1,6 +1,7 @@
 import { Navigate, createBrowserRouter } from 'react-router-dom'
 import { Layout } from './Layout'
 import { NoAccessRoute } from './RouteElements'
+import { AlertsPage } from '@/features/alerts/AlertsPage'
 import { AssetDetailPage } from '@/features/assets/AssetDetailPage'
 import { AssetListPage } from '@/features/assets/AssetListPage'
 import { PeopleListPage } from '@/features/people/PeopleListPage'
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
       { path: 'licencas/:id', element: <LicenseDetailPage /> },
       { path: 'sistemas', element: <SystemListPage /> },
       { path: 'sistemas/:id', element: <SystemDetailPage /> },
+      { path: 'avisos', element: <AlertsPage /> },
     ],
   },
 ])

@@ -64,6 +64,8 @@ app.MapLicenseEndpoints();
 app.MapAccessEndpoints();
 app.MapOffboardingEndpoints();
 app.MapSyncEndpoints();
+app.MapAlertEndpoints();
+app.MapRoutineEndpoints();
 
 app.MapFallbackToFile("index.html").AllowAnonymous();
 

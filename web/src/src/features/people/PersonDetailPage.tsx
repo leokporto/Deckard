@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { RequireAdmin } from '@/features/access/RequireAdmin'
+import { EntityAlerts } from '@/features/alerts/EntityAlerts'
 import { useOpenOffboarding, useReinstatePerson } from '@/features/offboarding/api'
 import { formatDate, formatDateTime, personSourceLabels } from '@/lib/format'
 import { showApiError } from '@/lib/forms'
@@ -98,6 +99,8 @@ export function PersonDetailPage() {
           </RequireAdmin>
         )}
       </div>
+
+      <EntityAlerts personId={p.id} />
 
       <Card>
         <CardHeader>

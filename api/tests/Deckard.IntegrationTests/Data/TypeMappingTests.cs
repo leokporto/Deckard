@@ -1,5 +1,6 @@
 using Dapper;
 using Deckard.Core.Access;
+using Deckard.Core.Alerts;
 using Deckard.Core.Assets;
 using Deckard.Core.Licenses;
 using Deckard.Core.Offboarding;
@@ -335,6 +336,54 @@ public sealed class TypeMappingTests(SqlServerFixture database) : IntegrationTes
             .Select(EnumText.Parse<OffboardingStatus>)
             .ShouldBe([OffboardingStatus.Open, OffboardingStatus.Cancelled, OffboardingStatus.Completed]);
         licenseId.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task Alert_enums_round_trip_and_fit_the_schema()
+    {
+        await using var connection = Open();
+
+        await RoundTrip<AlertRule>(connection);
+        await RoundTrip<AlertSeverity>(connection);
+        await RoundTrip<AlertCloseReason>(connection);
+
+        EnumText.Of(AlertRule.DevTestInProduction).ShouldBe("dev_test_in_production");
+        EnumText.Of(AlertRule.DisabledAccountWithItems).ShouldBe("disabled_account_with_items");
+        EnumText.Of(AlertCloseReason.BandChanged).ShouldBe("band_changed");
+        EnumText.Of(AlertSeverity.Critical).ShouldBe("critical");
+
+        var licenseId = await connection.QuerySingleAsync<long>(
+            "INSERT INTO license (kind, name, metric, created_at, updated_at) OUTPUT INSERTED.id VALUES ('license', N'L', 'per_person', @Now, @Now)",
+            new { Now });
+
+        const string insert = """
+            INSERT INTO alert ([rule], severity, dedup_key, band, target_date, license_id, payload, opened_at, last_seen_at, closed_at, close_reason)
+            VALUES (@Rule, @Severity, @Key, @Band, @TargetDate, @LicenseId, N'{}', @Now, @Now, @Now, @CloseReason)
+            """;
+        var renewal = new[] { AlertRule.LicenseEnd, AlertRule.LicenseBilling };
+        var index = 0;
+        foreach (var rule in Enum.GetValues<AlertRule>())
+        {
+            var isRenewal = renewal.Contains(rule);
+            await connection.ExecuteAsync(insert, new
+            {
+                Rule = EnumText.Of(rule),
+                Severity = EnumText.Of(Enum.GetValues<AlertSeverity>()[index % 3]),
+                Key = $"k-{index++}",
+                Band = isRenewal ? 30 : (int?)null,
+                TargetDate = isRenewal ? new DateOnly(2026, 4, 1) : (DateOnly?)null,
+                LicenseId = isRenewal ? licenseId : (long?)null,
+                CloseReason = EnumText.Of(isRenewal ? AlertCloseReason.BandChanged : AlertCloseReason.Resolved),
+                Now,
+            });
+        }
+
+        (await connection.QueryAsync<string>("SELECT [rule] FROM alert ORDER BY id"))
+            .Select(EnumText.Parse<AlertRule>).ShouldBe(Enum.GetValues<AlertRule>());
+        (await connection.QueryAsync<string>("SELECT DISTINCT severity FROM alert"))
+            .Select(EnumText.Parse<AlertSeverity>).Order().ShouldBe(Enum.GetValues<AlertSeverity>());
+        (await connection.QueryAsync<string>("SELECT DISTINCT close_reason FROM alert"))
+            .Select(EnumText.Parse<AlertCloseReason>).Order().ShouldBe(Enum.GetValues<AlertCloseReason>());
     }
 
     private static async Task RoundTrip<T>(SqlConnection connection)

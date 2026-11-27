@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { RequireAdmin } from '@/features/access/RequireAdmin'
+import { EntityAlerts } from '@/features/alerts/EntityAlerts'
 import {
   costPeriodLabels,
   formatCurrency,
@@ -90,6 +91,8 @@ export function LicenseDetailPage() {
           </RequireAdmin>
         )}
       </div>
+
+      <EntityAlerts licenseId={l.id} />
 
       <Card>
         <CardHeader>

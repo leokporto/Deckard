@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useMe } from '@/features/access/useMe'
+import { UnreadBadge } from '@/features/alerts/UnreadBadge'
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cn('rounded-md px-3 py-2 text-sm font-medium', isActive ? 'bg-muted' : 'text-muted-foreground hover:text-foreground')
@@ -13,6 +14,8 @@ function navClass({ isActive }: { isActive: boolean }) {
 
 export function Layout() {
   const me = useMe()
+  // Alerts and their unread count exist only for Admins (FR-022, FR-024).
+  const isAdmin = me.data?.roles.includes('Admin') ?? false
 
   if (me.isPending) return <p className="text-muted-foreground p-6 text-sm">Entrando…</p>
   if (me.isError) return <ErrorPage error={me.error} />
@@ -36,6 +39,12 @@ export function Layout() {
             <NavLink to="/sistemas" className={navClass}>
               Sistemas
             </NavLink>
+            {isAdmin && (
+              <NavLink to="/avisos" className={navClass}>
+                Avisos
+                <UnreadBadge />
+              </NavLink>
+            )}
           </nav>
           <span className="text-muted-foreground ml-auto text-sm">{me.data.name}</span>
         </div>
