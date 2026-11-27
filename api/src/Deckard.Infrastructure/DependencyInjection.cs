@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddSingleton<OffboardingStore>();
         services.AddSingleton<Offboardings>();
         services.AddSingleton<SyncRunStore>();
+        services.AddSingleton<UserPreferenceStore>();
         services.AddSingleton<IEntraDirectoryReader, GraphEntraDirectoryReader>();
         services.AddSingleton<EntraSyncService>();
         services.AddSingleton<AlertStore>();

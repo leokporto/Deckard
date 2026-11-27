@@ -17,6 +17,15 @@ public sealed class CurrentUser(IHttpContextAccessor accessor)
 
     public string Name => Find("name") ?? Username;
 
+    /// <summary>
+    /// Entra's immutable object id (claim "oid"; inbound claim mapping is off). Identifies the user for their own
+    /// preferences, unlike the username or e-mail, which can change (feature 006, research R2).
+    /// </summary>
+    public Guid ObjectId =>
+        Guid.TryParse(Find("oid"), out var oid)
+            ? oid
+            : throw new InvalidOperationException("The authenticated user has no valid oid claim.");
+
     public IReadOnlyList<string> Roles =>
         new[] { "Admin", "Viewer" }.Where(Principal.IsInRole).ToList();
 

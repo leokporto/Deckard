@@ -66,4 +66,12 @@ public sealed class DeckardApiFactory(string connectionString) : WebApplicationF
 
         return client;
     }
+
+    /// <summary>A user with an explicit Entra object id, e.g. the same account under a new name.</summary>
+    public HttpClient CreateClient(string user, Guid oid, params string[] roles)
+    {
+        var client = CreateClient(user, roles);
+        client.DefaultRequestHeaders.Add(TestAuthHandler.OidHeader, oid.ToString());
+        return client;
+    }
 }

@@ -8,8 +8,8 @@ import { useMarkRead, type AlertItem } from './api'
 import { alertMessage } from './messages'
 
 const severityClass: Record<AlertSeverity, string> = {
-  critical: 'bg-destructive/10 text-destructive',
-  warning: 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200',
+  critical: 'bg-destructive-soft text-destructive',
+  warning: 'bg-warning-soft text-warning',
   info: 'bg-secondary text-secondary-foreground',
 }
 

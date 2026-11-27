@@ -63,7 +63,7 @@ function TaskRow({ task, editable, onNotApplicable }: { task: OffboardingTask; e
         <div>{task.item.label}</div>
         {!task.item.isOpen && <div className="text-muted-foreground text-xs">Item já encerrado</div>}
         {task.kind === 'reduce_seat' && task.item.licenseSource === 'manual' && (
-          <div className="text-xs text-amber-700 dark:text-amber-400">{manualSeatWarning}</div>
+          <div className="text-warning text-xs">{manualSeatWarning}</div>
         )}
       </TableCell>
       <TableCell>

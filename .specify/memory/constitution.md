@@ -1,6 +1,25 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 3.0.0 → 3.0.1
+Bump rationale: PATCH. Esclarecimento do princípio X: "escrita exige o papel Admin" vale para os dados
+do sistema; a preferência de interface do próprio usuário (ex.: tema) pode ser gravada por qualquer
+usuário com papel (Admin ou Viewer), somente para si mesmo. Nenhuma outra escrita é liberada ao Viewer.
+
+Razão registrada (aprovada pelo responsável pelo projeto em 2026-11-27, spec 006-temas, Q1: A): a 006
+grava a preferência de tema por usuário no banco para acompanhar a pessoa em qualquer computador.
+
+Princípios modificados:
+  X. Segurança por padrão: a regra de escrita passa a nomear "dados do sistema" e ganha a exceção da
+     preferência de interface do próprio usuário.
+
+Seções adicionadas/removidas: nenhuma.
+
+Artefatos dependentes: nenhum muda de comportamento; specs/006-temas/spec.md (FR-015) já cita a 3.0.1.
+Os templates (.specify/templates/*) não citam o princípio X: sem alteração.
+
+Histórico anterior:
+
 Version change: 2.0.1 → 3.0.0
 Bump rationale: MAJOR. O banco de produção deixa de ser o Azure SQL Database (serviço gerenciado) e passa
 a ser o SQL Server 2017 da VM da empresa, fora de Docker. Redefine de forma incompatível o princípio XI e
@@ -141,7 +160,11 @@ reescrever destrói exatamente essa resposta.
 
 - Toda rota da API exige autenticação, exceto o health check. Os arquivos estáticos da SPA (incluindo o
   fallback para `index.html`) são públicos: a SPA precisa carregar antes do login e não contém dados.
-- Escrita exige o papel Admin.
+- Escrita de dados do sistema (cadastros, vínculos, acessos, desligamentos, avisos e demais dados de
+  negócio) exige o papel Admin.
+- A preferência de interface do próprio usuário (ex.: tema) não é dado do sistema: qualquer usuário
+  com papel (Admin ou Viewer) pode gravá-la, somente para si mesmo. Nenhuma outra escrita é liberada
+  ao Viewer.
 - Nenhum segredo é versionado.
 - Segredo obrigatório ausente impede a aplicação de iniciar.
 
@@ -192,4 +215,4 @@ Valem para todas as features. Os planos escolhem versões exatas e bibliotecas d
 - Todo plan DEVE verificar conformidade com esta constitution antes do design (Constitution Check)
   e justificar explicitamente qualquer exceção.
 
-**Version**: 3.0.0 | **Ratified**: 2026-10-28 | **Last Amended**: 2026-10-29
+**Version**: 3.0.1 | **Ratified**: 2026-10-28 | **Last Amended**: 2026-11-27

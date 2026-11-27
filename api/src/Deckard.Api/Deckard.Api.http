@@ -202,3 +202,26 @@ POST {{Deckard.Api_HostAddress}}/api/persons/1/reinstate
 Authorization: Bearer {{token}}
 
 ###
+
+###
+
+# Feature 006: the caller's own theme preference (Admin or Viewer). theme = null: follows the system.
+GET {{Deckard.Api_HostAddress}}/api/me/preferences
+Authorization: Bearer {{token}}
+
+###
+
+PUT {{Deckard.Api_HostAddress}}/api/me/preferences
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "theme": "dark" }
+
+###
+
+# 400: "Tema inválido."
+PUT {{Deckard.Api_HostAddress}}/api/me/preferences
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "theme": "sepia" }

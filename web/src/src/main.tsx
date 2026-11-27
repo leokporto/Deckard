@@ -8,6 +8,10 @@ import { ensureSignedIn, msal } from '@/app/auth'
 import { router } from '@/app/router'
 import { StartupError } from '@/app/StartupError'
 import { ApiError } from '@/lib/api'
+import { initTheme } from '@/lib/theme'
+
+// The system theme from the very first frame: sign-in redirect, "Entrando…" and startup errors (research R6).
+initTheme()
 
 const queryClient = new QueryClient({
   defaultOptions: {

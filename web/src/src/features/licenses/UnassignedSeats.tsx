@@ -13,7 +13,7 @@ export function UnassignedSeats({ license }: { license: Pick<LicenseListItem, 'u
   const seats = count === 1 ? '1 seat pago sem dono' : `${count} seats pagos sem dono`
   const billing = license.nextBillingDate ? ` · próxima cobrança em ${formatDate(license.nextBillingDate)}` : ''
   return (
-    <Badge variant="outline" className="border-amber-500 text-amber-700">
+    <Badge variant="outline" className="border-warning text-warning">
       {seats}
       {billing}
     </Badge>
