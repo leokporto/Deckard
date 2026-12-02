@@ -3,7 +3,7 @@
 Documento de entrada para a spec que troca o banco de produção do **Azure SQL Database (oferta
 gratuita)** pelo **SQL Server já existente numa VM da empresa**. Traz os textos prontos para colar em
 `/speckit-constitution`, `/speckit-specify` e `/speckit-plan`, no mesmo formato de
-[`deckard-sdd.md`](deckard-sdd.md).
+`deckard-sdd.md` (documento já removido; o conteúdo vive em `specs/`).
 
 ## 1. Contexto
 
