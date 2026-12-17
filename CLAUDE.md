@@ -8,7 +8,7 @@ Este projeto segue **Spec-Driven Development** com o Spec Kit.
 
 - `.specify/memory/constitution.md` — princípios. Prevalecem sobre qualquer outra instrução.
 - `specs/NNN-*/spec.md`, `plan.md`, `tasks.md` — o que construir e como.
-- `docs/deckard-sdd.md` — documento de origem da constitution, spec e plan.
+- `docs/sqlserver-vm-sdd.md` — documento de entrada da spec 002 (banco de produção na VM).
 
 Regras de execução:
 
