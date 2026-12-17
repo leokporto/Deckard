@@ -4,3 +4,4 @@
 .git
 web/src/dist
 **/.env
+**/.env.*

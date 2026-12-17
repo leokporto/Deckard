@@ -4,7 +4,12 @@ WORKDIR /src
 COPY web/src/package*.json ./
 RUN npm ci
 COPY web/src/ ./
-RUN npm run build          # gera /src/dist
+# Public identifiers the SPA needs at build time (they ship in the JavaScript; not secrets).
+ARG VITE_ENTRA_TENANT_ID
+ARG VITE_ENTRA_CLIENT_ID
+ARG VITE_API_SCOPE
+RUN : "${VITE_ENTRA_TENANT_ID:?required}" "${VITE_ENTRA_CLIENT_ID:?required}" "${VITE_API_SCOPE:?required}" \
+ && npm run build          # gera /src/dist
 
 # ---- backend ----
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api-build
@@ -22,6 +27,9 @@ WORKDIR /app
 COPY --from=api-build /app/api .
 COPY --from=api-build /app/migrator ./migrator
 COPY --from=web-build /src/dist ./wwwroot
+ARG VERSION
+ARG REVISION
+LABEL org.opencontainers.image.version=$VERSION org.opencontainers.image.revision=$REVISION
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 USER $APP_UID

@@ -61,15 +61,46 @@ A regra de rede atual da VM não muda: ela já aceita conexões da rede interna.
 - Na connection string, use o IP ou o nome totalmente qualificado da VM. Um nome curto do Windows pode
   não resolver dentro do contêiner.
 
-## 4. Variáveis e subida
+## 4. Publicar uma versão
 
-Copie `.env.example` (na raiz do repositório) para `.env`, preencha e proteja:
+### Na máquina de desenvolvimento (Git Bash)
+
+Na primeira vez, crie o repositório `deckard` no Docker Hub como **privado** antes do `push`.
+
+```bash
+V=1.0.0
+IMG=leokporto/deckard
+set -a; . <(tr -d '\r' < web/src/.env.local); set +a
+docker build --build-arg VITE_ENTRA_TENANT_ID --build-arg VITE_ENTRA_CLIENT_ID --build-arg VITE_API_SCOPE \
+  --build-arg VERSION=$V --build-arg REVISION=$(git rev-parse HEAD) -t $IMG:$V .
+docker push $IMG:$V
+git tag -a v$V -m "Deckard $V" && git push origin v$V
+```
+
+Uma versão publicada nunca é reenviada com o mesmo número; correção é um número novo.
+
+### No servidor de aplicação
+
+Só precisa de Docker. Em `/opt/deckard` ficam `compose.prod.yaml` e `.env` (a partir de `.env.example`,
+mais a linha `DECKARD_IMAGE=leokporto/deckard:1.0.0`).
+
+Da segunda publicação em diante, pare o `app` e peça a cópia do banco antes de subir:
+`BACKUP DATABASE deckard TO DISK = '<arquivo>' WITH COPY_ONLY, CHECKSUM, INIT;`
 
 ```bash
 chmod 600 .env
-docker compose -f compose.prod.yaml config    # falha se faltar variável obrigatória
-docker compose -f compose.prod.yaml up -d     # o migrator espera o banco, aplica e termina; o app sobe depois
+docker login                                   # na primeira vez, com um token só de leitura
+docker compose -f compose.prod.yaml pull       # baixa a versão indicada em DECKARD_IMAGE
+docker compose -f compose.prod.yaml up -d      # o migrator espera o banco, aplica e termina; o app sobe depois
+docker compose -f compose.prod.yaml ps -a      # migrator: Exited (0); app: healthy; cloudflared: Up
 ```
+
+Só na primeira vez:
+
+- Cloudflare: endereço público do túnel apontando para `http://app:8080`, com "Always Use HTTPS" ligado.
+- Entra ID: o mesmo endereço (`https://...`, sem barra no fim) nas URIs de redirecionamento
+  *Single-page application* do aplicativo.
+- Firewall: saída liberada na porta 7844 (TCP e UDP) para o túnel. Nenhuma porta de entrada.
 
 Connection string:
 
@@ -135,6 +166,44 @@ conferência.
 
 | Data | Arquivo de backup | person | asset | asset_assignment | Resultado |
 |---|---|---|---|---|---|
+
+## 7. Conferência
+
+Com contas de teste sem licença Microsoft e registros começando com `TESTE`. Nada é apagado: ao final,
+tudo é encerrado ou desativado, e reativado na próxima publicação.
+
+- [ ] Pelo celular, fora da rede: Admin vê e altera; Viewer só consulta, sem avisos; conta sem papel vê só a
+  tela de acesso negado
+- [ ] `https://<endereço>/api/assets` sem login responde 401
+- [ ] Executar a rotina: pessoas e planos Microsoft 365 iguais aos do painel; executar de novo: zero alterações
+- [ ] `TESTE Pacote` (validade em 45 dias) com `TESTE Licença filha`: conceder e encerrar; consumo acompanha
+- [ ] `TESTE Pessoa` (sem e-mail) com `TESTE-001`, licença e `TESTE Sistema`: abrir e cancelar um
+  desligamento; abrir outro e concluir
+- [ ] Executar a rotina duas vezes: aviso de renovação do `TESTE Pacote` aparece uma vez só
+- [ ] Encerrar: licença filha, pacote, sistema, ativo e pessoa; executar a rotina; nenhum aviso `TESTE` aberto
+- [ ] Bloquear as contas de teste no Entra ID
+- [ ] Na manhã seguinte: execução agendada das 03:00 no histórico de sincronizações
+
+### Histórico de publicações
+
+| Data | Versão | Cópia do banco | Conferência | Observações |
+|---|---|---|---|---|
+
+## 8. Voltar à versão anterior
+
+**O `migrator` terminou com 0, mas a versão tem defeito**: troque `DECKARD_IMAGE` no `.env` pela versão
+anterior e rode `docker compose -f compose.prod.yaml up -d`. O banco não muda e nada se perde.
+
+**O `migrator` falhou**: o `app` não sobe. Restaure a cópia e suba a versão anterior:
+
+```sql
+ALTER DATABASE deckard SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+RESTORE DATABASE deckard FROM DISK = '<arquivo>' WITH REPLACE, CHECKSUM;
+ALTER DATABASE deckard SET MULTI_USER;
+```
+
+Restaurar apaga o que foi registrado depois da cópia. Não use para limpar dados de teste nem depois de já
+haver registro real, salvo decisão do responsável pelo projeto.
 
 ## Comportamento esperado
 
